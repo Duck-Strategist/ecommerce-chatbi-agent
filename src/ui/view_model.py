@@ -99,9 +99,33 @@ def compose_clarification_reply(selections: list[str | None]) -> str | None:
 @dataclass
 class ChartData:
     kind: str  # line | bar | table
-    frame: pd.DataFrame
+    frame: pd.DataFrame  # 原样展示用（不做类型转换，保证与执行结果一致）
+    plot_frame: pd.DataFrame  # 作图用：y 列已转为数值
     x: str | None
     y: list[str]
+
+
+def dedupe_columns(columns: list[Any]) -> list[str]:
+    """SQL 结果可能出现同名列（如两个未起别名的 COUNT(*)），DataFrame / Arrow 不接受，按出现顺序加 `_2`、`_3` 后缀。"""
+    seen: dict[str, int] = {}
+    taken = {str(c) for c in columns}
+    out: list[str] = []
+    for col in columns:
+        name = str(col)
+        if name not in seen:
+            seen[name] = 1
+            out.append(name)
+            continue
+        n = seen[name]
+        while True:
+            n += 1
+            candidate = f"{name}_{n}"
+            if candidate not in taken:
+                break
+        seen[name] = n
+        taken.add(candidate)
+        out.append(candidate)
+    return out
 
 
 def chart_data(spec: dict[str, Any] | None) -> ChartData | None:
@@ -111,18 +135,45 @@ def chart_data(spec: dict[str, Any] | None) -> ChartData | None:
     """
     if not spec or not spec.get("columns"):
         return None
-    columns: list[str] = list(spec["columns"])
+    raw_columns = list(spec["columns"])
+    columns = dedupe_columns(raw_columns)
     rows = spec.get("rows") or []
     frame = pd.DataFrame(rows, columns=columns) if rows else pd.DataFrame(columns=columns)
-    kind = spec.get("type") or "table"
-    x = spec.get("x")
-    y = [c for c in (spec.get("y") or []) if c in frame.columns and c != x]
+
+    # 同名列去重后，spec 中的列名可能对应多列：x 取第一列，y 展开为全部同名列
+    by_name: dict[str, list[str]] = {}
+    for raw, uniq in zip(raw_columns, columns, strict=True):
+        by_name.setdefault(str(raw), []).append(uniq)
+    x_raw = spec.get("x")
+    x = by_name[str(x_raw)][0] if x_raw is not None and str(x_raw) in by_name else None
+    y: list[str] = []
+    for name in spec.get("y") or []:
+        for col in by_name.get(str(name), []):
+            if col != x and col not in y:
+                y.append(col)
+
+    plot_frame = frame.copy()
     for col in y:
-        frame[col] = pd.to_numeric(frame[col], errors="coerce")
-    y = [c for c in y if frame[c].notna().any()]
-    if kind in ("line", "bar") and (frame.empty or x not in frame.columns or not y):
+        plot_frame[col] = pd.to_numeric(plot_frame[col], errors="coerce")
+    y = [c for c in y if plot_frame[c].notna().any()]
+    kind = spec.get("type") or "table"
+    if kind not in ("line", "bar") or frame.empty or x is None or not y:
         kind = "table"
-    return ChartData(kind=kind, frame=frame, x=x if kind != "table" else None, y=y if kind != "table" else [])
+    if kind == "table":
+        return ChartData(kind="table", frame=frame, plot_frame=frame, x=None, y=[])
+    return ChartData(kind=kind, frame=frame, plot_frame=plot_frame, x=x, y=y)
+
+
+_MD_SPECIAL = set("\\`*_{}[]()#+-.!|$<>:~=^")
+
+
+def md_escape(text: Any) -> str:
+    """转义不可信文本（用户问题、模型回答、改写问句、安全事件说明）中的 Markdown / LaTeX / Streamlit 指令字符。
+
+    防止 `$35.2 … $31.0` 被渲染成公式、`:red[...]` / `![](url)` 被解释执行；换行保留。
+    """
+    s = "" if text is None else str(text)
+    return "".join("\\" + ch if ch in _MD_SPECIAL else ch for ch in s).replace("\n", "  \n")
 
 
 def format_cost(cost: float | None) -> str:

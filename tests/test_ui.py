@@ -32,7 +32,9 @@ from src.ui.view_model import (
     build_history,
     chart_data,
     compose_clarification_reply,
+    dedupe_columns,
     format_cost,
+    md_escape,
     status_badge,
 )
 
@@ -336,7 +338,7 @@ def test_walkthrough_s12_clarification_buttons_send_followup_with_history(app_te
     at.pills(key="t0_semantic_v2_clar_1").set_value(metric).run()
     assert not at.exception, at.exception
 
-    assert any(f"{when}，{metric}" in m.value for m in at.markdown)  # 追问回复作为新一轮用户消息
+    assert any(md_escape(f"{when}，{metric}") in m.value for m in at.markdown)  # 追问回复作为新一轮用户消息
     assert any("携带 2 条上下文" in c.value for c in at.caption)
     assert "router" in at.mock_llm.stages()
     router_msg = next(c for c in at.mock_llm.calls if c.stage == "router").messages[-1]["content"]
@@ -381,3 +383,185 @@ def test_backend_unreachable_shows_error_not_crash(monkeypatch):
     at.chat_input[0].set_value("10月GMV").run()
     assert not at.exception
     assert ":violet-badge[⚠️ 执行出错]" in _markdown(at)
+
+
+# --------------------------------------------------------------------------- Code Review 回归
+
+
+def test_example_after_clarification_does_not_inherit_history(app_test):
+    at = _ask(app_test, S12_Q)
+    at.mock_llm.calls.clear()
+    at.sidebar.selectbox(key="example_pick").select_index(0).run()  # S01
+    next(b for b in at.sidebar.button if b.label == "发送示例").click().run()
+    assert not at.exception, at.exception
+    router_msg = next(c for c in at.mock_llm.calls if c.stage == "router").messages[-1]["content"]
+    assert S12_Q not in router_msg and "对话历史" not in router_msg
+    assert not any("携带" in c.value and "上下文" in c.value for c in at.caption)
+
+
+def test_typed_reply_after_clarification_respects_checkbox(app_test):
+    at = _ask(app_test, S12_Q)
+    assert at.checkbox(key="t0_semantic_v2_reply_ctx").value is True
+    at = _ask(at, "2026年10月，净销售额")  # 默认勾选：视为追问回复，带 history
+    assert any("携带 2 条上下文" in c.value for c in at.caption)
+
+    at = _ask(at, S12_Q)  # 第三轮再次追问（t2）
+    at.checkbox(key="t2_semantic_v2_reply_ctx").uncheck().run()
+    at.mock_llm.calls.clear()
+    at = _ask(at, S01_Q)  # 取消勾选：作为全新问题，不带 history
+    router_msg = next(c for c in at.mock_llm.calls if c.stage == "router").messages[-1]["content"]
+    assert S12_Q not in router_msg
+
+
+def test_chat_input_limits_length_to_api_max(app_test):
+    assert app_test.chat_input[0].proto.max_chars == 2_000
+
+
+def _fake_backend(query_response, counters=None):
+    counters = counters if counters is not None else {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        counters[req.url.path] = counters.get(req.url.path, 0) + 1
+        if req.url.path == "/api/meta":
+            return httpx.Response(200, json={"example_questions": [], "data_coverage": {"date_range": "x"}})
+        if req.url.path == "/api/health":
+            return httpx.Response(200, json={"status": "ok", "db": {"ok": True},
+                                             "llm": {"configured": True, "model": "m"}})
+        body = json.loads(req.content)
+        return httpx.Response(200, json={**query_response, "mode": body["mode"]})
+
+    return _mock_client(handler)
+
+
+def _contract(**over) -> dict:
+    base = {
+        "request_id": "r1", "mode": "semantic_v2", "status": "success", "answer": "ok", "clarification": None,
+        "chart_spec": {"type": "table", "x": None, "y": [], "columns": [], "rows": [], "truncated": False},
+        "trust_evidence": {"matched_metrics": [], "executed_sql": "SELECT 1", "retry_count": 0,
+                           "rewritten_question": None, "caveats": [], "guard_actions": [], "security_events": [],
+                           "failed_attempts": []},
+        "observability": {"model_name": "m", "latency_ms": 1, "prompt_tokens": 1, "completion_tokens": 1,
+                          "estimated_cost_cny": 0.0},
+    }
+    base.update(over)
+    return base
+
+
+def _run_fake(monkeypatch, client: ApiClient, question: str = "q") -> AppTest:
+    monkeypatch.setattr(api_client, "default_client", lambda: client)
+    at = AppTest.from_file(str(APP_FILE), default_timeout=30)
+    at.run()
+    at.chat_input[0].set_value(question).run()
+    assert not at.exception, at.exception
+    return at
+
+
+def test_duplicate_result_columns_render_without_crash(monkeypatch):
+    spec = {"type": "bar", "x": "channel", "y": ["cnt", "cnt"], "columns": ["channel", "cnt", "cnt"],
+            "rows": [["Tmall", 1, 2], ["Douyin", 3, 4]], "truncated": False}
+    at = _run_fake(monkeypatch, _fake_backend(_contract(chart_spec=spec)))
+    assert set(at.selectbox(key="t0_semantic_v2_metric").options) == {"cnt", "cnt_2"}
+    assert not at.error
+    at.chat_input[0].set_value("again").run()  # 后续重跑不受影响
+    assert not at.exception
+
+
+def test_malformed_response_is_isolated_to_its_card(monkeypatch):
+    spec = {"type": "table", "x": None, "y": [], "columns": ["a", "b"], "rows": [[1]], "truncated": False}
+    at = _run_fake(monkeypatch, _fake_backend(_contract(chart_spec=spec)))
+    assert at.error and "渲染失败" in at.error[0].value
+    at.chat_input[0].set_value("next").run()
+    assert not at.exception
+
+
+def test_untrusted_text_is_markdown_escaped(monkeypatch):
+    answer = "客单价 $35.2，上月 $31.0 :red[假徽标] ![x](http://evil/a.png)"
+    at = _run_fake(monkeypatch, _fake_backend(_contract(answer=answer)), question="*加粗* $1$")
+    md = _markdown(at)
+    assert md_escape(answer) in md
+    assert r"\$35\.2" in md and r"\:red\[" in md and r"\!\[x\]" in md
+    assert md_escape("*加粗* $1$") in md
+
+
+def test_backend_info_not_refetched_every_rerun_when_down(monkeypatch):
+    calls = {"n": 0}
+
+    def handler(req):
+        calls["n"] += 1
+        raise httpx.ConnectError("refused", request=req)
+
+    monkeypatch.setattr(api_client, "default_client", lambda: _mock_client(handler))
+    at = AppTest.from_file(str(APP_FILE), default_timeout=30)
+    at.run()
+    first = calls["n"]
+    assert first == 2  # meta + health
+    at.toggle(key="ab_mode").set_value(True).run()
+    at.toggle(key="ab_mode").set_value(False).run()
+    assert calls["n"] == first  # 普通重跑不再重试
+    next(b for b in at.sidebar.button if "重新连接" in b.label).click().run()
+    assert calls["n"] == first + 2  # 手动重连立即重试
+
+
+def test_health_refreshed_after_each_query(monkeypatch):
+    counters: dict[str, int] = {}
+    at = _run_fake(monkeypatch, _fake_backend(_contract(), counters))
+    assert counters["/api/health"] == 2  # 启动一次 + 提问后一次
+    at.chat_input[0].set_value("q2").run()
+    assert counters["/api/health"] == 3
+    assert counters["/api/meta"] == 1
+
+
+def test_dedupe_columns():
+    assert dedupe_columns(["a", "b", "a", "a"]) == ["a", "b", "a_2", "a_3"]
+    assert dedupe_columns(["a", "a_2", "a"]) == ["a", "a_2", "a_3"]
+
+
+def test_chart_data_keeps_display_values_unconverted():
+    spec = {"type": "bar", "x": "c", "y": ["v"], "columns": ["c", "v"], "rows": [["x", 1.5], ["y", "N/A"]]}
+    data = chart_data(spec)
+    assert data and data.kind == "bar"
+    assert data.frame["v"].tolist() == [1.5, "N/A"]  # 展示用：原样
+    assert data.plot_frame["v"].isna().tolist() == [False, True]  # 作图用：已转数值
+    fallback = chart_data({"type": "line", "x": "zz", "y": ["v"], "columns": ["c", "v"], "rows": [["a", "N/A"]]})
+    assert fallback and fallback.kind == "table" and fallback.frame["v"].tolist() == ["N/A"]
+
+
+def test_md_escape():
+    assert md_escape("$1 :red[x] *a*") == r"\$1 \:red\[x\] \*a\*"
+    assert md_escape(None) == ""
+    assert md_escape("a\nb") == "a  \nb"
+
+
+def test_invalid_base_url_becomes_api_error():
+    with pytest.raises(ApiError, match="后端地址无效"):
+        ApiClient(base_url="http://[::1").query("q", "semantic_v2")
+    with pytest.raises(ApiError, match="后端地址无效"):
+        ApiClient(base_url="api:8000").meta()
+
+    def handler(req):
+        raise httpx.InvalidURL("bad")
+
+    with pytest.raises(ApiError, match="后端地址无效"):
+        _mock_client(handler).health()
+
+
+def test_query_modes_survives_unexpected_exception():
+    def handler(req):
+        raise RuntimeError("boom")
+
+    out = _mock_client(handler).query_modes("q", ["semantic_v2"])
+    assert out["semantic_v2"]["status"] == "error" and "boom" not in out["semantic_v2"]["answer"]
+
+
+def test_422_is_reported_without_raw_detail():
+    with pytest.raises(ApiError, match="请求参数不合法") as exc:
+        _mock_client(lambda r: httpx.Response(422, json={"detail": [{"loc": ["body"]}]})).query("q", "x")
+    assert "detail" not in str(exc.value)
+
+
+def test_default_client_is_shared_per_base_url(monkeypatch):
+    monkeypatch.setattr(api_client, "_shared", {})
+    monkeypatch.setenv("API_BASE_URL", "http://a:1")
+    c1, c2 = api_client.default_client(), api_client.default_client()
+    monkeypatch.setenv("API_BASE_URL", "http://b:1")
+    assert c1 is c2 and api_client.default_client() is not c1
