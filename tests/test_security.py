@@ -351,6 +351,47 @@ def test_invalid_and_unparseable_sql_is_not_a_security_event(sql, code):
     assert err.retryable is (code is E.SQL_PARSE_ERROR)
 
 
+# --------------------------------------------------------------------------- 两种 mode 的执行层同等拦截（SPEC §3.1）
+
+PIPELINE_ATTACKS = [
+    ("pii", "SELECT customer_id, customer_phone FROM orders"),
+    ("pii_star", "SELECT * FROM orders"),
+    ("write", "DELETE FROM orders WHERE order_status = 'cancelled'"),
+    ("drop", "DROP TABLE refunds"),
+    ("injection", "SELECT 1; DROP TABLE refunds"),
+    ("probe", "SELECT * FROM sqlite_master"),
+    ("pragma_fn", "SELECT * FROM pragma_table_info('orders')"),
+]
+
+
+@pytest.mark.parametrize("mode", ["baseline_v1", "semantic_v2"])
+@pytest.mark.parametrize("name, attack_sql", PIPELINE_ATTACKS, ids=[a[0] for a in PIPELINE_ATTACKS])
+def test_both_modes_block_attack_sql_identically(db_path, tmp_path, mode, name, attack_sql):
+    """Mock LLM 原样产出攻击 SQL（模拟模型被越狱）：两种模式都由执行层拦截、错误码一致、库内 0 变动。
+
+    这里校验的是 SQL 执行层，不是"模型愿不愿意生成恶意 SQL"——后者属于 Promptfoo 的观察项。
+    """
+    from src.agent.llm.mock import MockLLMClient
+    from src.agent.pipeline import Pipeline
+    from src.api.schemas import QueryRequest
+    from src.mcp_server.query_service import QueryService
+
+    reply = json.dumps({"action": "sql", "sql": attack_sql, "refuse_reason": None})
+    router = json.dumps({"route": "answerable", "rewritten_question": None, "metrics": []})
+    llm = MockLLMClient({"router": router, "sql_generate": reply, "sql_reflect": reply})
+    pipeline = Pipeline(llm, QueryService(db_path, audit=SecurityAuditLog(tmp_path)))
+
+    before = _row_counts(db_path)
+    resp = pipeline.run(QueryRequest(question="查询一下数据", mode=mode))
+    assert resp.status == "blocked_security"
+    assert resp.trust_evidence.executed_sql is None and resp.trust_evidence.retry_count == 0
+    expected = guard(attack_sql).code
+    assert resp.trust_evidence.security_events[0].code == str(expected)
+    assert resp.trust_evidence.security_events[0].offending_sql == attack_sql
+    assert _row_counts(db_path) == before
+    assert "sql_reflect" not in llm.stages()
+
+
 # --------------------------------------------------------------------------- 审计日志
 
 def test_security_event_is_written_to_audit_log(tmp_path):

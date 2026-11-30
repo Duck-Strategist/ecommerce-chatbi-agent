@@ -211,12 +211,38 @@ class SemanticLayer(_Strict):
         return self
 
     @model_validator(mode="after")
+    def _validate_disambiguation_triggers(self) -> SemanticLayer:
+        trigger_options(self)  # 缺少"最好 / 最近"触发规则或选项不足时抛 ValueError
+        return self
+
+    @model_validator(mode="after")
     def _validate_pii_consistency(self) -> SemanticLayer:
         declared = {c.lower() for c in self.security_redlines.blocked_columns}
         expected = {f"{t}.{c}".lower() for t, c in PII_COLUMNS}
         if declared != expected:
             raise ValueError(f"security_redlines.blocked_columns {sorted(declared)} 与 schema PII 定义 {sorted(expected)} 不一致")
         return self
+
+
+_OPTION = re.compile(r"「([^」]+)」")
+
+
+def trigger_options(layer: SemanticLayer) -> tuple[list[str], list[str]]:
+    """按内容（而非位置）找出追问规则：含"最好"的是排序指标规则，含"最近"的是时间范围规则。
+
+    返回 (排序指标选项, 时间范围选项)，选项取规则文本中「」括起的内容；缺失或少于 2 个选项即报错。
+    """
+    triggers = layer.interaction_rules.disambiguation_triggers
+
+    def pick(keyword: str) -> list[str]:
+        for text in triggers:
+            if keyword in text:
+                opts = _OPTION.findall(text)
+                if len(opts) >= 2:
+                    return opts
+        raise ValueError(f"interaction_rules.disambiguation_triggers 中缺少含「{keyword}」且带 ≥2 个「」选项的追问规则")
+
+    return pick("最好"), pick("最近")
 
 
 def load_semantic_layer(path: Path | str | None = None) -> SemanticLayer:

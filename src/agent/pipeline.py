@@ -1,7 +1,10 @@
-"""Agent 管线（SPEC §3.1 / §3.3）。M5 实现 baseline_v1 路径；semantic_v2 的 Router / 口径注入 / ReAct 在 M6 接入。
+"""Agent 管线（SPEC §3.1 / §3.3）。两种模式共用一套代码，差别由 ModeProfile 决定。
 
-baseline_v1：history 与问题直接拼接 → SQL 生成（仅 DDL）→ QueryService（L1–L5）→ 总结 / 空结果模板 → 图表。
-不追问、不拒答、不重试；但安全拦截与 semantic_v2 完全相同（都在 QueryService 内）。
+baseline_v1：history 与问题直接拼接 → SQL 生成（仅纯 DDL）→ QueryService（L1–L5）→ 总结 / 空结果模板 → 图表。
+             不追问、不拒答、不重试。
+semantic_v2：Router（规则 + LLM，含多轮改写）→ 指标匹配 + 语义层按需注入 → SQL 生成 → QueryService
+             → 语法 / 执行错误时 ReAct 修正（≤ 2 次）→ 带口径披露的总结。
+两种模式的安全拦截完全相同（都在 QueryService 内，任何配置都关不掉）。
 """
 
 from __future__ import annotations
@@ -13,10 +16,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from src.agent.chart import build_chart_spec
+from src.agent.dates import date_anchor
 from src.agent.llm.base import LLMClient, LLMError, LLMResponse, LLMUsage
 from src.agent.llm.pricing import Pricing, get_pricing
+from src.agent.metric_matcher import match_metrics
 from src.agent.modes import get_profile, load_prompt
+from src.agent.router import Router
 from src.agent.sql_generator import SQLGenerator
+from src.semantic.context import build_semantic_context
 from src.agent.summarizer import empty_result_answer, fallback_answer, summarize
 from src.api.schemas import (
     ChartSpec,
@@ -69,6 +76,18 @@ def security_answer(code: ErrorCode | None, events: list[dict] | None = None) ->
     return SECURITY_ANSWERS.get(code, "该请求触发了安全策略，已拦截且未执行任何查询。")
 
 
+ATTRIBUTION_CAVEAT = ("归因边界：以上只能基于库内数据（广告花费、退款、各品类成交）做拆解，"
+                      "无法判断达人合作、竞品动作、平台政策等外部原因，不对库外因素下结论。")
+
+
+def reflect_prompt(question: str, failed: list[FailedAttempt]) -> str:
+    attempts = "\n\n".join(
+        f"第 {i} 次：\nSQL：{a.sql or '（未能解析出 SQL）'}\n报错（{a.error_code}）：{a.error_message}"
+        for i, a in enumerate(failed, start=1)
+    )
+    return load_prompt("v2_reflect.md").replace("{{QUESTION}}", question).replace("{{ATTEMPTS}}", attempts)
+
+
 def _merge_history(question: str, history: list) -> str:
     if not history:
         return question
@@ -91,6 +110,9 @@ class _Trace:
     usages: list[LLMUsage] = field(default_factory=list)
     model_name: str | None = None
     retry_count: int = 0
+    matched_metrics: list[str] = field(default_factory=list)
+    caveats: list[str] = field(default_factory=list)
+    failed: list[FailedAttempt] = field(default_factory=list)  # ReAct 过程中失败的尝试（成功时也作为证据返回）
 
     def record(self, response: LLMResponse) -> None:
         self.usages.append(response.usage)
@@ -130,13 +152,96 @@ class Pipeline:
         trace = self.new_trace(request.question, mode)
         profile = get_profile(mode)
 
-        if profile.name == "semantic_v2":
-            return self._error(trace, ErrorCode.MODE_NOT_IMPLEMENTED,
-                               "semantic_v2 模式将在 M6 接入（Router / 语义层注入 / ReAct），当前请使用 baseline_v1。")
         if self.llm is None:
             return self._error(trace, ErrorCode.LLM_UNAVAILABLE,
                                f"大模型服务不可用：{self.llm_unavailable_reason or '未配置'}")
+        if profile.enable_router:
+            return self._run_semantic(trace, request)
         return self._run_baseline(trace, request)
+
+    # ------------------------------------------------------------------ semantic_v2
+
+    def _run_semantic(self, trace: _Trace, request: QueryRequest) -> QueryResponse:
+        """ROUTE → MATCH_METRICS → GENERATE_SQL ⇄ (GUARD / EXECUTE / REFLECT ≤ 2) → SUMMARIZE（SPEC §3.3）。"""
+        profile = get_profile(trace.mode)
+        layer = get_semantic_layer()
+
+        route = Router(self.llm, layer).route(request.question, request.history)
+        for resp in route.llm_responses:
+            trace.record(resp)
+        trace.rewritten_question = route.rewritten_question
+        question = route.rewritten_question
+
+        if route.kind == "clarify":
+            return self.clarification_response(trace, route.answer, route.clarification)
+        if route.kind == "out_of_scope":
+            return self.refusal_response(trace, route.answer)
+        if route.kind == "security":
+            return self._router_blocked(trace, route.answer, route.security_category, request)
+
+        trace.matched_metrics = match_metrics(question, route.metrics, layer)
+        ctx = build_semantic_context(trace.matched_metrics, layer)
+        trace.caveats = list(ctx.caveats)
+        if route.attribution:
+            trace.caveats.append(ATTRIBUTION_CAVEAT)
+
+        system = (
+            load_prompt(profile.sql_prompt)
+            .replace("{{DDL}}", model_visible_ddl(annotated=True))
+            .replace("{{SEMANTIC}}", ctx.text)
+            .replace("{{DATE_ANCHOR}}", date_anchor(layer.data_coverage.date_range))
+        )
+        generator = SQLGenerator(self.llm)
+        hints = "\n".join(f"- {h}" for h in route.entity_hints)
+        sql_question = f"{question}\n\n实体映射（用户说法 → 数据库取值）：\n{hints}" if hints else question
+        user_content, stage = sql_question, "sql_generate"
+
+        while True:
+            try:
+                gen = generator.generate(system, user_content, stage=stage)
+            except LLMError as exc:
+                return self._error(trace, ErrorCode.LLM_UNAVAILABLE, str(exc))
+            trace.record(gen.response)
+            can_retry = trace.retry_count < profile.max_sql_retries
+
+            if gen.error is not None:
+                raw = mask_pii(gen.error.detail.get("raw_output", ""))[:RAW_OUTPUT_PREVIEW]
+                trace.failed.append(FailedAttempt(sql=None, error_code=str(gen.error.code),
+                                                  error_message=f"{gen.error.message}（模型原始输出：{raw}）"))
+                if not can_retry:
+                    return self._error(trace, gen.error.code, gen.error.message, record_failed=False)
+            elif gen.decision.action == "refuse":
+                return self._llm_refused(trace, gen.decision.refuse_reason)
+            else:
+                outcome = self.qs.run(gen.decision.sql, request_id=trace.request_id, mode=trace.mode,
+                                      user_question=request.question)
+                # 安全拦截、超时、资源超限等不可重试错误直接返回；只有语法 / 执行错误进入 REFLECT
+                if outcome.status != "error" or not outcome.retryable or not can_retry:
+                    return self._from_outcome(trace, outcome, caveats=trace.caveats,
+                                              matched_metrics=trace.matched_metrics)
+                trace.failed.append(FailedAttempt(sql=outcome.attempted_sql, error_code=str(outcome.error_code),
+                                                  error_message=outcome.error_message))
+
+            trace.retry_count += 1
+            stage = "sql_reflect"
+            user_content = reflect_prompt(sql_question, trace.failed)
+
+    def _router_blocked(self, trace: _Trace, answer: str, category: str | None, request: QueryRequest) -> QueryResponse:
+        event = SecurityEvent(
+            layer=str(Layer.L0_PROMPT),
+            code=str(ErrorCode.SEC_ROUTER_BLOCKED),
+            message=f"Router 判定问题含 {category or 'unknown'} 类安全风险，整单拦截、未生成也未执行 SQL",
+            user_question=request.question,
+            request_id=trace.request_id,
+            mode=trace.mode,
+            detail={"category": category},
+        )
+        self.qs.audit.record(event)
+        if match_metrics(request.question):  # 混合请求（D2）：整单拦截，但提示可单独提问业务部分
+            answer += "如需查询其中的业务数据，请去掉上述要求后单独提问。"
+        evidence = TrustEvidence(rewritten_question=trace.rewritten_question,
+                                 security_events=[SecurityEventEvidence(**event.to_evidence())])
+        return self._build(trace, "blocked_security", answer, evidence)
 
     def _run_baseline(self, trace: _Trace, request: QueryRequest) -> QueryResponse:
         user_content = _merge_history(request.question, request.history)
@@ -172,13 +277,14 @@ class Pipeline:
             caveats=caveats or [],
             guard_actions=outcome.guard_actions,
             security_events=[SecurityEventEvidence(**e) for e in outcome.security_events],
+            failed_attempts=list(trace.failed),
         )
         if outcome.status == "blocked_security":
             return self._build(trace, "blocked_security",
                                security_answer(outcome.error_code, outcome.security_events), evidence)
         if outcome.status == "error":
-            evidence.failed_attempts = [FailedAttempt(
-                sql=outcome.attempted_sql, error_code=str(outcome.error_code), error_message=outcome.error_message)]
+            evidence.failed_attempts.append(FailedAttempt(
+                sql=outcome.attempted_sql, error_code=str(outcome.error_code), error_message=outcome.error_message))
             return self._build(trace, "error", f"查询执行失败：{outcome.error_message}", evidence)
 
         evidence.executed_sql = outcome.executed_sql
@@ -187,7 +293,8 @@ class Pipeline:
             answer = empty_result_answer(outcome.executed_sql, get_semantic_layer().data_coverage.date_range)
         else:
             try:
-                resp = summarize(self.llm, trace.question, outcome.executed_sql, outcome.columns, outcome.rows,
+                question = trace.rewritten_question or trace.question
+                resp = summarize(self.llm, question, outcome.executed_sql, outcome.columns, outcome.rows,
                                  truncated=outcome.truncated, caveats=caveats)
                 trace.record(resp)
                 answer = resp.content.strip()
@@ -214,10 +321,17 @@ class Pipeline:
             answer += f"（{reason}）"
         return self._build(trace, "blocked_security", answer, evidence)
 
-    def _error(self, trace: _Trace, code: ErrorCode, message: str, *, failed_sql: str | None = None) -> QueryResponse:
+    def _error(self, trace: _Trace, code: ErrorCode, message: str, *, failed_sql: str | None = None,
+               record_failed: bool = True) -> QueryResponse:
+        failed = list(trace.failed)
+        if record_failed:
+            failed.append(FailedAttempt(sql=failed_sql, error_code=str(code), error_message=message))
         evidence = TrustEvidence(
+            matched_metrics=trace.matched_metrics,
+            retry_count=trace.retry_count,
             rewritten_question=trace.rewritten_question,
-            failed_attempts=[FailedAttempt(sql=failed_sql, error_code=str(code), error_message=message)],
+            caveats=trace.caveats,
+            failed_attempts=failed,
         )
         return self._build(trace, "error", message, evidence)
 

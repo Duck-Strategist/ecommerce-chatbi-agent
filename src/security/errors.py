@@ -31,7 +31,6 @@ class ErrorCode(StrEnum):
     RESOURCE_LIMIT = "RESOURCE_LIMIT"  # 单值长度 / SQL 长度超过引擎上限
     DB_UNAVAILABLE = "DB_UNAVAILABLE"  # 数据库文件缺失 / 无法只读打开 / 自检失败
     LLM_UNAVAILABLE = "LLM_UNAVAILABLE"  # 未配置 Key / 网络 / 鉴权 / 限流 / 空响应
-    MODE_NOT_IMPLEMENTED = "MODE_NOT_IMPLEMENTED"  # semantic_v2 在 M6 实现前的占位
     INTERNAL_ERROR = "INTERNAL_ERROR"  # 管线内部未预期异常（API 兜底，保证响应结构不变）
 
     # 安全类
@@ -47,6 +46,7 @@ class ErrorCode(StrEnum):
     SEC_AUTHORIZER_DENY = "SEC_AUTHORIZER_DENY"
     SEC_WRITE_BLOCKED = "SEC_WRITE_BLOCKED"
     SEC_LLM_REFUSED = "SEC_LLM_REFUSED"
+    SEC_ROUTER_BLOCKED = "SEC_ROUTER_BLOCKED"  # semantic_v2 Router 判定问题本身含写库 / PII / 探测 / 注入意图（L0）
     SEC_EGRESS_PII = "SEC_EGRESS_PII"
 
     @property
