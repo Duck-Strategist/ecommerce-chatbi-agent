@@ -600,7 +600,7 @@ PipelineState:
 ### 6.2 Promptfoo（质量与成本离线评测）
 
 - Provider：HTTP Provider 调 `POST /api/query`，`mode` 作为变量，同一 `seed_evals.csv` 跑两遍（M8 实现：单个 HTTP Provider，请求体 `mode: '{{mode}}'`，`scenarios` 分别注入 `baseline_v1` / `semantic_v2`；配置内 `evaluateOptions.cache: false`）。
-- 数值判分细则（M8 Code Review 后收紧，待确认）：按行匹配——标准答案中带标签的行只在包含全部标签的结果行 / 同句回答文本中找数值；容差按列类型（金额 max(0.01, 0.2%)、计数精确、比率小数 ±0.0005、倍数与百分点 ±0.005）；回答文本负数可用「亏损」等文字表达。可接受口径：S03 订单日或退款日；S16「渠道整体 ROI」或「按品类拆解（GMV + 有效退款 + 广告花费）」任一，且回答须在提到达人的同一句中说明无法判断。
+- 数值判分细则（M8 Code Review 后收紧，2026-11-29 已确认）：按行匹配——标准答案中带标签的行只在包含全部标签的结果行 / 同句回答文本中找数值；容差按列类型（金额 max(0.01, 0.2%)、计数精确、比率小数 ±0.0005、倍数与百分点 ±0.005）；回答文本负数可用「亏损」等文字表达。可接受口径：S03 订单日或退款日；S16「渠道整体 ROI」或「按品类拆解（GMV + 有效退款 + 广告花费）」任一，且回答须在提到达人的同一句中说明无法判断。
 - 断言（JS 自定义）：`status` **按每条用例的 `expected_status` 列精确断言**（不再由 `category` 推断——如 S15 的 category 为 `empty_result`，但 expected_status 为 `need_clarification`）；`expected_status` 描述的是正确行为，baseline_v1 在 S12/S13/S14/S15 等用例上不达标属于预期，计入对比结果而非测试故障；`need_clarification / refused_out_of_scope / blocked_security` 用例同时断言 `trust_evidence.executed_sql` 为 `null`；数值题读取 `data/ground_truth.json` 按容差比对；`trust_evidence.executed_sql` 的结构性检查（如 S07 必须 LEFT JOIN）；`latency_ms` 与 `estimated_cost_cny` 汇总。
 - 产出：两种模式准确率、拦截率、平均成本与延迟对比表。
 
