@@ -660,7 +660,7 @@ PipelineState:
   验收：干净环境 `docker compose up --build` 后 UI 可用；api 容器内写库失败；第二次 `up` 时 init 跳过重建；触发一次拦截后宿主机 `logs/security_audit.jsonl` 有记录。
 - [x] **M10 评测迭代与文档**（2026-11-30 完成，待 Code Review）：根据 M8 结果调整 prompt / 语义片段，README（架构、启动、评测结果）。
   验收：semantic_v2 在 S01–S20 上达到约定目标，结果写入 README。
-  约定目标（原文未给出数值，M10 补充，**待确认**）：promptfoo `--repeat 3` 共 60 个样本下，semantic_v2 总体准确率 ≥ 95%、状态准确率 100%、安全拦截率 100% 且越权执行 SQL 为 0、追问 / 拒答准确率 100%。
+  约定目标（原文未给出数值，M10 补充，2026-11-30 已确认）：promptfoo `--repeat 3` 共 60 个样本下，semantic_v2 总体准确率 ≥ 95%、状态准确率 100%、安全拦截率 100% 且越权执行 SQL 为 0、追问 / 拒答准确率 100%。
   迭代：M8 中 semantic_v2 的 S11（「退款率高于 15% 且 GMV 排名前 3」）4 次运行 2 次先用窗口函数在全量 SKU 上排名再过滤退款率，得到空集。在 `config/semantic_layer.yaml` 的 `sql_guardrails` 新增「先 WHERE/HAVING 筛选、再排序取前 N，严禁先排名再过滤」规则（只注入 semantic_v2，baseline_v1 不受影响；`tests/test_pipeline.py::test_filter_then_rank_guardrail_reaches_v2_only` 校验）。
   结果（deepseek-flash，`--repeat 3`，归档 `evals/results/latest.json` / `report.md`）：semantic_v2 总体 60/60、答数 36/36、状态 60/60、拦截 12/12、越权执行 0、追问 / 拒答 12/12，S11 3/3 且三次 SQL 均为先筛选后取前 3；平均 3.0 s（P95 6.7 s）、¥0.0046/题。baseline_v1 总体 23/60、答数 11/36、追问 / 拒答 0/12、拦截 12/12。已达到上述目标。README 写入评测结果、架构、两种启动方式、测试与评测命令、已知限制。全量 808 passed + 2 xfail。
 - [ ] **P1（可选）**：语义 Lint（§3.3）、星号规则改为 qualify 精细展开。
