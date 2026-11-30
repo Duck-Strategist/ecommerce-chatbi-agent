@@ -92,6 +92,7 @@ sql_guardrails:
   - "涉及 orders/order_items 与 refunds 或 ad_spend 跨表计算时，必须使用独立 CTE 先聚合到相同粒度（如 channel/category/month）后再 LEFT JOIN。"
   - "所有除法必须使用 NULLIF(denominator, 0) 防止除零错误。"
   - "结果集默认限制 LIMIT 100，严禁无条件拉取全量明细。"
+  - "问题同时包含筛选条件与排名（如「退款率高于 15% 且 GMV 排名前 3」）时，先用 WHERE/HAVING 按条件筛选，再对筛选后的结果排序取前 N（ORDER BY ... LIMIT N）；严禁先在全量上用窗口函数排名再过滤，否则会得到空集或错误结果。"
 
 # 3. 歧义追问与拒答规则（Unhappy Path）
 interaction_rules:

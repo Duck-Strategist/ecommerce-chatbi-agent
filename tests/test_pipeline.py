@@ -134,6 +134,24 @@ def test_baseline_never_retries_or_routes(run):
 # --------------------------------------------------------------------------- 语义层注入
 
 
+S11_Q = "10 月跨境渠道（US）中，退款率高于 15% 且 GMV 排名前 3 的 SKU 是哪些？"
+
+
+def test_filter_then_rank_guardrail_reaches_v2_only(run):
+    """M10：S11 在 M8 评测中 2/4 次「先窗口排名再过滤」得到空集；语义层新增先筛选后排名的护栏，
+    只注入 semantic_v2（baseline_v1 作为裸模型对照组不得获得任何语义层规则）。"""
+    rule = next(r for r in get_semantic_layer().sql_guardrails if "先用 WHERE/HAVING 按条件筛选" in r)
+    v2 = scripted(router=route(metrics=["refund_rate", "gmv"]), sql_generate=sql(GOOD_SQL), summarize="ok")
+    run(v2, S11_Q)
+    v2_system = next(c for c in v2.calls if c.stage == "sql_generate").messages[0]["content"]
+    assert rule in v2_system
+
+    base = scripted(sql_generate=sql(GOOD_SQL), summarize="ok")
+    run(base, S11_Q, mode="baseline_v1")
+    base_system = next(c for c in base.calls if c.stage == "sql_generate").messages[0]["content"]
+    assert rule not in base_system and "排名再过滤" not in base_system
+
+
 def test_semantic_context_and_caveats_are_injected(run):
     llm = scripted(router=route(metrics=["gmv"]), sql_generate=sql(GOOD_SQL), summarize="ok")
     resp = run(llm, "10 月份各品类的净销售额、广告花费和广告 ROI 分别是多少？")

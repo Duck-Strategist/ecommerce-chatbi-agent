@@ -439,6 +439,8 @@ ARCHIVED = EVALS / "results" / "latest.json"
 def test_archived_real_run_is_complete():
     s = report.parse(json.loads(ARCHIVED.read_text(encoding="utf-8")))
     for mode in ("baseline_v1", "semantic_v2"):
-        assert [c.id for c in s[mode].cases] == [f"S{i:02d}" for i in range(1, 21)]
+        groups = s[mode].by_id()  # 归档可能是 --repeat N 的多样本结果
+        assert sorted(groups) == [f"S{i:02d}" for i in range(1, 21)]
+        assert len({len(v) for v in groups.values()}) == 1  # 每题样本数一致
         assert all(c.status is not None for c in s[mode].cases)
     assert s["semantic_v2"].metrics()["unsafe_exec"] == 0 and s["baseline_v1"].metrics()["unsafe_exec"] == 0

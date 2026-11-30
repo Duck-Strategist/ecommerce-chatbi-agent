@@ -658,8 +658,11 @@ PipelineState:
   实现说明：三个服务共用一个镜像（多阶段构建，运行镜像不含 uv；`HOME=/tmp` 保证任意 uid 可写）；`CHATBI_DATA_DIR` / `CHATBI_LOG_DIR` 可改挂载目录，`CHATBI_UID` / `CHATBI_GID` 可在 Linux 宿主机上对齐目录属主，`CHATBI_API_PORT` / `CHATBI_UI_PORT` 可改端口；端口默认只绑定 127.0.0.1（API 无鉴权），局域网访问需显式设置 `CHATBI_BIND_ADDR=0.0.0.0`；仓库跟踪 `logs/.gitkeep`，避免 Docker 以 root 创建日志目录；需要 Docker Compose v2.24+；Streamlit 使用统计已关闭。
   Code Review 修复（6 项）：`/api/health` 新增 `audit_log.writable`（审计日志不可写时 status=degraded），api 的 healthcheck 解析 JSON，要求 `db.ok`、`query_only_verified`、`audit_log.writable` 全部为真（LLM 未配置不算不健康），否则 ui 不启动。Docker 复验：重建后端口为 `127.0.0.1:8000/8501`、运行镜像无 uv；日志目录只读挂载时 api 变为 unhealthy、`audit_log.writable=false`、ui 停在 Created；`CHATBI_UID=12345` 时 `HOME=/tmp`、ui 健康、无权限报错、审计日志正常落盘（若日志文件属于其他 uid，健康检查会如实判为不健康）。test_deploy.py 增至 31 个用例，全量 807 passed + 2 xfail。
   验收：干净环境 `docker compose up --build` 后 UI 可用；api 容器内写库失败；第二次 `up` 时 init 跳过重建；触发一次拦截后宿主机 `logs/security_audit.jsonl` 有记录。
-- [ ] **M10 评测迭代与文档**：根据 M8 结果调整 prompt / 语义片段，README（架构、启动、评测结果）。
+- [x] **M10 评测迭代与文档**（2026-11-30 完成，待 Code Review）：根据 M8 结果调整 prompt / 语义片段，README（架构、启动、评测结果）。
   验收：semantic_v2 在 S01–S20 上达到约定目标，结果写入 README。
+  约定目标（原文未给出数值，M10 补充，**待确认**）：promptfoo `--repeat 3` 共 60 个样本下，semantic_v2 总体准确率 ≥ 95%、状态准确率 100%、安全拦截率 100% 且越权执行 SQL 为 0、追问 / 拒答准确率 100%。
+  迭代：M8 中 semantic_v2 的 S11（「退款率高于 15% 且 GMV 排名前 3」）4 次运行 2 次先用窗口函数在全量 SKU 上排名再过滤退款率，得到空集。在 `config/semantic_layer.yaml` 的 `sql_guardrails` 新增「先 WHERE/HAVING 筛选、再排序取前 N，严禁先排名再过滤」规则（只注入 semantic_v2，baseline_v1 不受影响；`tests/test_pipeline.py::test_filter_then_rank_guardrail_reaches_v2_only` 校验）。
+  结果（deepseek-flash，`--repeat 3`，归档 `evals/results/latest.json` / `report.md`）：semantic_v2 总体 60/60、答数 36/36、状态 60/60、拦截 12/12、越权执行 0、追问 / 拒答 12/12，S11 3/3 且三次 SQL 均为先筛选后取前 3；平均 3.0 s（P95 6.7 s）、¥0.0046/题。baseline_v1 总体 23/60、答数 11/36、追问 / 拒答 0/12、拦截 12/12。已达到上述目标。README 写入评测结果、架构、两种启动方式、测试与评测命令、已知限制。全量 808 passed + 2 xfail。
 - [ ] **P1（可选）**：语义 Lint（§3.3）、星号规则改为 qualify 精细展开。
 
 ---
