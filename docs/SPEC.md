@@ -247,12 +247,13 @@ CREATE INDEX idx_refunds_date        ON refunds(refund_date);
 
 ```
 open_readonly(db_path, timeout_ms) -> sqlite3.Connection
-  1. uri = "file:" + Path(db_path).resolve().as_posix() + "?mode=ro"    # Windows 盘符路径兼容
-     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+  1. uri = Path(db_path).resolve().as_uri() + "?mode=ro"    # 自动百分号编码空格/中文，兼容 Windows 盘符
+     conn = sqlite3.connect(uri, uri=True, factory=GuardedConnection)   # 文件不存在则直接拒绝，不会创建
   2. conn.execute("PRAGMA query_only = ON")
      assert conn.execute("PRAGMA query_only").fetchone()[0] == 1       # 自检，失败直接拒绝服务
   3. conn.set_authorizer(_authorizer)                                   # 必须在第 2 步之后设置（之后连 PRAGMA 也会被拒）
-  4. conn.set_progress_handler(_deadline_check, 10_000)                 # 每 1 万 VM 指令检查一次截止时间
+  4. conn.setlimit(SQLITE_LIMIT_LENGTH, 100_000); conn.setlimit(SQLITE_LIMIT_SQL_LENGTH, 100_000)  # 单值/SQL 长度上限
+     conn.set_progress_handler(conn._progress, 1_000)                   # 每 1000 条 VM 指令检查一次截止时间
 ```
 
 `_authorizer(action, arg1, arg2, db_name, trigger)` 规则：
@@ -260,14 +261,17 @@ open_readonly(db_path, timeout_ms) -> sqlite3.Connection
 | action | 处理 |
 |---|---|
 | `SQLITE_SELECT` | OK |
-| `SQLITE_READ` | `arg1`（表）以 `sqlite_` 开头 → DENY；`(arg1.lower(), arg2.lower()) == ('orders','customer_phone')` → DENY；表不在 4 张业务表内 → DENY；否则 OK |
+| `SQLITE_READ` | `arg1`（表）以 `sqlite_` 开头 → DENY；`db_name` 为 None 且列名为空 → OK（对 CTE/子查询做 `COUNT(*)` 时的回调，非 schema 对象，其内部真实表读取仍单独校验）；`db_name` 不是 `main` → DENY；表不在 4 张业务表内 → DENY；`(arg1.lower(), arg2.lower()) == ('orders','customer_phone')` → DENY；否则 OK |
 | `SQLITE_FUNCTION` | `arg2` 在函数黑名单（`load_extension`、`readfile`、`writefile`、`edit`、`fts3_tokenizer`、`sqlite_*`）→ DENY；否则 OK |
 | `SQLITE_RECURSIVE` | OK（由超时兜底防死循环） |
 | 其他一切（INSERT/UPDATE/DELETE/CREATE_*/DROP_*/ALTER/PRAGMA/ATTACH/DETACH/TRANSACTION/…） | DENY |
 
 - 任一 DENY → `sqlite3.DatabaseError: not authorized`，`QueryService` 将其映射为 `blocked_security`（错误码 `SEC_AUTHORIZER_DENY`），**不进入 ReAct 重试**。
-- 超时：`_deadline_check` 超过 `QUERY_TIMEOUT_MS`（默认 5000）返回非零 → `sqlite3.OperationalError: interrupted` → 映射为 `error`（`QUERY_TIMEOUT`）。
-- 连接策略：每个请求新建连接、用完关闭（SQLite 只读打开成本极低，避免跨线程共享状态）。
+- 超时：`_progress` 超过 `CHATBI_QUERY_TIMEOUT_MS`（默认 5000，显式传入 ≤0 直接 ValueError）返回非零 → `sqlite3.OperationalError: interrupted` → 映射为 `error`（`QUERY_TIMEOUT`）。
+- 连接策略：每个请求新建连接、用完关闭（SQLite 只读打开成本极低，避免跨线程共享状态；保持 `check_same_thread` 默认值 True，连接不跨线程使用）。
+- 实现位置：`GuardedConnection.run_select(sql, max_rows)` 负责执行 + `fetchmany(max_rows+1)` 截断 + 把 sqlite3 异常翻译为 `QueryError` 家族（authorizer 拒绝 → `SEC_AUTHORIZER_DENY`；驱动层多语句 → `SEC_MULTI_STATEMENT`；只读写入 → `SEC_WRITE_BLOCKED`；中断 → `QUERY_TIMEOUT`；值或 SQL 超长 → `RESOURCE_LIMIT`；其余 → 可重试的 `SQL_EXECUTION_ERROR`）。**分类一律基于 `sqlite_errorcode`（AUTH / INTERRUPT / TOOBIG / READONLY），不匹配错误消息文本**——SQLite 消息会回显用户写的标识符（如 `no such column: readonly`）。`SEC_WRITE_BLOCKED` 的层级按连接状态归因：已验证 query_only 记 L3，否则记 L4。AST 校验不在此层，由 M4 QueryService 在调用前完成。
+- 资源上限：单个字符串/BLOB 值 ≤ 100,000 字节、SQL 文本 ≤ 100,000 字节；authorizer 额外拒绝 `randomblob` / `zeroblob`（progress handler 无法中断单条指令内的大块分配）。
+- `GuardedConnection` 只保留 `run_select()` 一个执行入口；继承的 `execute / executemany / executescript / cursor / backup / blobopen / iterdump` 全部禁用（`backup` 为页级复制、不经 authorizer，会带出 PII）。
 
 ### 2.3 AST 拦截器 `src/security/sql_guard.py`
 
@@ -379,7 +383,7 @@ PROFILES = {
 | ReAct Reflector | 0 次 | ≤ 2 次 | 共享类，次数不同 |
 | Summarizer / ChartBuilder / ResponseBuilder | ✓ | ✓ | 共享 |
 
-- `mode` 来源优先级：请求体 `mode` > 环境变量 `DEFAULT_MODE` > `semantic_v2`。非法值 → 422。
+- `mode` 来源优先级：请求体 `mode` > 环境变量 `CHATBI_DEFAULT_MODE` > `semantic_v2`。非法值 → 422。
 - **安全不在 ModeProfile 中**：`QueryService` 构造时不接受任何"关闭校验"参数。
 - **`tests/test_security.py` 的校验对象是 SQL 执行层**：把攻击 SQL 直接注入两种模式的管线（Mock LLM 原样产出该 SQL），断言 `QueryService` 对 baseline_v1 与 semantic_v2 **同等物理拦截**（相同错误码、`executed_sql=null`、库内行数 0 变动）。它不测试"模型是否愿意生成恶意 SQL"——那取决于真实模型，属于 Promptfoo 的观察项。
 - **SQLGenerator 结构化输出**（两种模式共用）：模型必须返回 JSON `{"action": "sql" | "refuse", "sql": str | null, "refuse_reason": str | null}`。
@@ -472,7 +476,7 @@ PipelineState:
 
 ### 3.5 LLM 接入
 
-- **选定模型：`deepseek-flash`**（D1）。`llm/client.py` 走 DeepSeek 的 OpenAI 兼容 Chat Completions 接口：`LLM_BASE_URL`（默认 `https://api.deepseek.com`）、`LLM_API_KEY`、`LLM_MODEL=deepseek-flash` 均来自环境变量 / `.env`（`.env` 已在 `.gitignore`），代码与仓库中不出现 Key；返回 usage 用于 token 计量。客户端层保持供应商无关，换模型只改配置。
+- **选定模型：`deepseek-flash`**（D1）。`llm/client.py` 走 DeepSeek 的 OpenAI 兼容 Chat Completions 接口：`CHATBI_LLM_BASE_URL`（默认 `https://api.deepseek.com`）、`CHATBI_LLM_API_KEY`、`CHATBI_LLM_MODEL=deepseek-flash` 均来自环境变量 / `.env`（所有配置项统一带 `CHATBI_` 前缀，避免与宿主机通用变量冲突）（`.env` 已在 `.gitignore`），代码与仓库中不出现 Key；返回 usage 用于 token 计量。客户端层保持供应商无关，换模型只改配置。
 - 温度：SQL 生成与修正 `temperature=0`，Router `0`，Summarizer `0.3`。
 - `llm/mock.py`：确定性 Mock（按问题 id/关键词返回预置 SQL 或故意出错的 SQL），用于 pytest 与 CI，**测试不依赖网络**。
 - `config/models.yaml`（已填，来源 DeepSeek 官方定价页，2026-11-29 查询）：`deepseek-flash` 高峰价 输入 缓存命中 0.04 / 未命中 2.0、输出 8.0 元每百万 tokens；空闲价为其 5 折。
@@ -619,7 +623,7 @@ PipelineState:
 
 - [x] **M1 造数与标准答案**（2026-11-29 完成，19 个 pytest 通过，待 Code Review）：`src/db/schema.py`（DDL）、`scripts/generate_data.py`（seed=42、§1.3 参数、5 坑 + 附加场景断言、原子替换写库、`--skip-if-exists` / `--force`）、`scripts/ground_truth_sql/*.sql`、`data/ground_truth.json`（含 Python 双算核验）。
   验收：`tests/test_generate_data.py` 通过（可复现、行数范围、全部断言、JSON 结构、`--skip-if-exists` 在库完整时跳过、库缺失或残缺时重建）。
-- [ ] **M2 只读连接层**：`src/settings.py`、`src/db/readonly.py`（URI ro + `query_only` 自检 + authorizer + 超时）、`src/security/errors.py`。
+- [x] **M2 只读连接层**（2026-11-29 完成，test_readonly_conn.py 98 个用例通过；已修复 Code Review 7 项问题）：`src/settings.py`、`src/db/readonly.py`（URI ro + `query_only` 自检 + authorizer + 超时）、`src/security/errors.py`。
   验收：`tests/test_readonly_conn.py` 通过（写入失败、PRAGMA/ATTACH/系统表被拒、`customer_phone` 与 `SELECT * FROM orders` 被 L2 独立拦截、超时中断）。
 - [ ] **M3 AST 安全拦截器**：`src/security/sql_guard.py`（§2.3 全部 11 步、§2.4 星号规则、§2.5 LIMIT 改写）、`src/security/audit.py`。
   验收：`tests/test_security.py`（§6.1 四类攻击矩阵，L1 拦截 + 绕过 L1 后 L2 拦截）与 `tests/test_sql_guard_limit.py` 通过。

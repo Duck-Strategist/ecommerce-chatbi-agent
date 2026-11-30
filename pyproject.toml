@@ -3,6 +3,8 @@ name = "ecommerce-chatbi-agent"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "pydantic>=2",
+    "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.4",
 ]
 

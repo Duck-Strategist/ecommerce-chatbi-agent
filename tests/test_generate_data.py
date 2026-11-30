@@ -19,14 +19,6 @@ EXPECTED_GT_IDS = {
 }
 
 
-@pytest.fixture(scope="session")
-def built(tmp_path_factory) -> tuple[Path, Path, dict]:
-    out = tmp_path_factory.mktemp("gen_a")
-    db, gt = out / "ecommerce.db", out / "ground_truth.json"
-    stats = gd.build(db, gt)
-    return db, gt, stats
-
-
 @pytest.fixture()
 def ro_conn(built):
     conn = gd.connect_ro(built[0])
