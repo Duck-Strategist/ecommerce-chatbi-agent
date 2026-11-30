@@ -30,6 +30,9 @@ class ErrorCode(StrEnum):
     QUERY_TIMEOUT = "QUERY_TIMEOUT"
     RESOURCE_LIMIT = "RESOURCE_LIMIT"  # 单值长度 / SQL 长度超过引擎上限
     DB_UNAVAILABLE = "DB_UNAVAILABLE"  # 数据库文件缺失 / 无法只读打开 / 自检失败
+    LLM_UNAVAILABLE = "LLM_UNAVAILABLE"  # 未配置 Key / 网络 / 鉴权 / 限流 / 空响应
+    MODE_NOT_IMPLEMENTED = "MODE_NOT_IMPLEMENTED"  # semantic_v2 在 M6 实现前的占位
+    INTERNAL_ERROR = "INTERNAL_ERROR"  # 管线内部未预期异常（API 兜底，保证响应结构不变）
 
     # 安全类
     SEC_MULTI_STATEMENT = "SEC_MULTI_STATEMENT"

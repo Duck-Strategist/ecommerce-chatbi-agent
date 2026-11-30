@@ -95,7 +95,9 @@ INDEX_DDLS: tuple[str, ...] = (
     "CREATE INDEX idx_refunds_date ON refunds(refund_date)",
 )
 
-# 以注释形式附在模型可见 DDL 上的业务说明（不含任何 PII 信息）
+# 以注释形式附在模型可见 DDL 上的业务说明（不含任何 PII 信息）。
+# 注意：这些说明本身就是防膨胀提示，只允许 semantic_v2 使用（annotated=True）；
+# baseline_v1 对照组必须拿到纯 DDL（CLAUDE.md §6）。
 _TABLE_NOTES: dict[str, str] = {
     "orders": "-- 订单表（订单级）：platform_fee_cny / shipping_fee_cny 为订单级字段",
     "order_items": "-- 订单明细表（1 个订单可含多行 SKU）：discount_cny 为整行折扣金额",
@@ -109,8 +111,11 @@ def full_ddl() -> list[str]:
     return [*TABLE_DDLS.values(), *INDEX_DDLS]
 
 
-def model_visible_ddl() -> str:
-    """注入给 LLM 的 DDL：去掉所有 PII 列（最小暴露，SPEC §1.2 / D7）。"""
+def model_visible_ddl(*, annotated: bool = False) -> str:
+    """注入给 LLM 的 DDL：去掉所有 PII 列（最小暴露，SPEC §1.2 / D7）。
+
+    默认输出纯 DDL（baseline_v1 / MCP 客户端）；`annotated=True` 额外附上表级业务说明，仅供 semantic_v2。
+    """
     pii_names = {col for _, col in PII_COLUMNS}
     blocks = []
     for table, ddl in TABLE_DDLS.items():
@@ -119,5 +124,6 @@ def model_visible_ddl() -> str:
             for line in ddl.splitlines()
             if not any(line.strip().startswith(name + " ") for name in pii_names)
         ]
-        blocks.append(_TABLE_NOTES[table] + "\n" + "\n".join(lines) + ";")
+        body = "\n".join(lines) + ";"
+        blocks.append(f"{_TABLE_NOTES[table]}\n{body}" if annotated else body)
     return "\n\n".join(blocks)

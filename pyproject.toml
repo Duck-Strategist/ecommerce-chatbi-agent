@@ -3,11 +3,15 @@ name = "ecommerce-chatbi-agent"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "mcp~=2.3.0",  # 2.x 将 FastMCP 更名为 MCPServer，跨大版本 API 不兼容
+    "openai>=3.60.0",
     "pydantic>=2",
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.4",
     "sqlglot~=30.35.0",  # 锁定小版本：AST 类名随版本变化，升级需重跑 test_security.py
+    "uvicorn[standard]>=0.55.0",
 ]
 
 [dependency-groups]

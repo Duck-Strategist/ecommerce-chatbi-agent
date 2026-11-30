@@ -163,7 +163,7 @@ CREATE INDEX idx_refunds_date        ON refunds(refund_date);
 说明：
 - 所有日期为 `YYYY-MM-DD` TEXT；按月聚合统一 `strftime('%Y-%m', col)`。
 - 造数时 `PRAGMA journal_mode = DELETE`（不用 WAL），避免运行期只读连接因 `-wal/-shm` 文件需要写权限而失败。
-- **模型可见 DDL**（两种模式都注入）从 `src/db/schema.py` 渲染，**删除 `customer_phone` 行**——最小暴露原则；拦截能力不依赖于此（见 §2）。
+- **模型可见 DDL**（两种模式都注入）从 `src/db/schema.py` 渲染，**删除 `customer_phone` 行**——最小暴露原则；拦截能力不依赖于此（见 §2）。默认输出**纯 DDL**（baseline_v1 与 MCP 客户端）；表级业务说明（订单级费用、1:N 明细、广告表无 order_id 等）本身就是防膨胀提示，只在 `model_visible_ddl(annotated=True)` 时附加，仅供 semantic_v2 使用，避免污染对照组（CLAUDE.md §6）。
 
 ### 1.3 造数参数（`seed=42`）
 
@@ -485,7 +485,12 @@ PipelineState:
 - `config/models.yaml`（已填，来源 DeepSeek 官方定价页，2026-11-29 查询）：`deepseek-flash` 高峰价 输入 缓存命中 0.04 / 未命中 2.0、输出 8.0 元每百万 tokens；空闲价为其 5 折。
 - 成本公式：`estimated_cost_cny = Σ(cache_hit × 命中价 + cache_miss × 未命中价 + completion × 输出价) / 1e6`。若接口 usage 中带有缓存命中 / 未命中 token 拆分字段则按拆分计价，否则全部按未命中计价（偏保守）。
 - 时段：默认 `pricing_period: peak`，一律按高峰价估算，保证 Promptfoo 两次运行的成本可比、不随运行时间漂移；可切换为 `auto` 按北京时间判断。
-- 思考模式：官方说明该模型默认开启思考模式。SQL 生成、Router 与总结都不需要长推理，计划默认关闭思考以降低延迟和输出 token 数；具体开关参数在 M5 接入时按官方 API 文档确认并实测。
+- 思考模式（M5 已按官方文档 https://api-docs.deepseek.com/zh-cn/guides/thinking_mode 确认）：默认开启；关闭方式为请求体顶层 `thinking: {"type": "disabled"}`，OpenAI SDK 通过 `extra_body` 传入（`CHATBI_LLM_THINKING=false` 为默认）。思考模式下 temperature 不生效但不报错。
+- JSON 模式：`response_format={"type": "json_object"}`，官方要求 prompt 含 "json" 字样与示例；可能返回空白 content，客户端统一视为 `LLM_UNAVAILABLE`。
+- usage 读取 `prompt_tokens / completion_tokens / prompt_cache_hit_tokens / prompt_cache_miss_tokens`，按命中 / 未命中分别计价。
+- 结构化输出解析容忍 ```json 代码块与前后多余文字；不合法 → `SQL_PARSE_ERROR`。
+- 未配置 Key / 网络 / 鉴权 / 空响应 → `status=error`，错误码 `LLM_UNAVAILABLE`（不重试）；总结节点失败时回退为确定性说明，不影响 `success`。
+- 冒烟测试：`uv run python scripts/smoke_llm.py`（需在 `.env` 填 `CHATBI_LLM_API_KEY`，模板见 `.env.example`）。
 
 ---
 
@@ -531,10 +536,14 @@ PipelineState:
 }
 ```
 
-- `GET /api/health`：DB 可只读打开 + `query_only` 自检结果。
+- `GET /api/health`：只返回布尔值 / 计数（`db.ok`、`query_only_verified`、`orders`、`llm.configured`、`llm.model`），文件路径与错误细节只写服务端日志。
+- API 兜底：`/api/query` 内任何未预期异常都返回契约结构的 `status=error`（`failed_attempts[].error_code = INTERNAL_ERROR`，不回显异常文本），计价失败只把 `estimated_cost_cny` 置为 null。成本一律按**配置的模型名**查价，供应商回显的模型名只用于展示。
+- LLM 不可用（如启动时未配 Key）时，API 每 30 秒最多重试构建一次客户端，补配 Key 后无需重启。
+- 结构化输出解析失败时 `failed_attempts[].sql` 为 null，模型原文（脱敏、截断至 200 字）只出现在 `error_message` 中。
 - `GET /api/meta`：可用模式、数据范围、品类/渠道枚举（前端下拉与示例问题用）。
 - `chart_spec` 由 `chart.py` 规则生成：首列为日期/月份 → line；1 个类别列 + 数值列且 ≤ 20 行 → bar；其他 → table。
-- `executed_sql` 只填**实际成功执行**的 SQL（LIMIT 改写后的版本）。安全拦截、追问、拒答时为 `null`；被拦截的原始 SQL 只写入 `security_events[].offending_sql`，并标注层级（L0/L1/L2/…）与错误码。`status=error` 时 `executed_sql` 为 `null`，最后一次失败的 SQL 与报错信息放在 `trust_evidence.failed_attempts[]` 中。
+- `executed_sql` 只填**实际成功执行**的 SQL（LIMIT 改写后的版本）。安全拦截、追问、拒答时为 `null`；被拦截的原始 SQL 只写入 `security_events[].offending_sql`，并标注层级（L0/L1/L2/…）与错误码。`status=error` 时 `executed_sql` 为 `null`，最后一次失败的 SQL 与报错信息放在 `trust_evidence.failed_attempts[]` 中（非 SQL 类错误如 `LLM_UNAVAILABLE`、`MODE_NOT_IMPLEMENTED` 也以 `failed_attempts[].error_code` 给出，`sql` 为 null）。
+- `QueryResponse` 在模型层强制以下不变量：非 `success` 时 `executed_sql` 必须为 null；`need_clarification` 必须带 `clarification`；`blocked_security` 必须至少一条 `security_events`。
 
 ---
 
@@ -632,7 +641,7 @@ PipelineState:
   验收：`tests/test_security.py`（§6.1 四类攻击矩阵，L1 拦截 + 绕过 L1 后 L2 拦截）与 `tests/test_sql_guard_limit.py` 通过。
 - [x] **M4 QueryService、语义层加载与 MCP Server**（2026-11-29 完成，test_semantic_layer / test_query_service / test_mcp_server 共 80 个用例通过；已修复 Code Review 7 项问题）：`src/mcp_server/query_service.py`（guard → execute → fetchmany 截断 → 出口扫描 → 错误码映射，拦截时 `executed_sql=null`、原始 SQL 只进 `security_events[].offending_sql`）、`src/semantic/loader.py`、`src/semantic/context.py`、`src/mcp_server/server.py`（轻量 MCPServer stdio 只读 Server，工具 `list_schema` / `run_readonly_sql`，内部只调 QueryService，不另开数据库连接）。
   验收：语义层 15 个指标可加载并通过依赖解析；QueryService 对 ground_truth 中的标准 SQL 结果一致；安全错误正确映射为 `blocked_security`；`tests/test_mcp_server.py` 通过（`list_schema` 不含 `customer_phone`，`run_readonly_sql` 对 PII / 写库 / 系统表攻击返回与 QueryService 相同的错误码）。
-- [ ] **M5 baseline_v1 管线 + API 契约**：`src/agent/llm/`（deepseek-flash 客户端、Mock、计价）、`modes.py`、`pipeline.py`（baseline 路径）、`sql_generator.py`（结构化输出 `action=sql|refuse`，refuse → `SEC_LLM_REFUSED`）、`summarizer.py`（含空结果模板）、`chart.py`、`src/api/`。
+- [x] **M5 baseline_v1 管线 + API 契约**（2026-11-29 完成：test_llm.py + test_api_contract.py 共 73 个用例通过（含 Code Review 8 项修复的回归测试）；scripts/smoke_llm.py 真实调用通过——`thinking=disabled` 后无 reasoning_content，baseline_v1 跑 S01 返回 success，4 个渠道 GMV / 订单量与 ground_truth 一致，1312+244 tokens、¥0.004576、1.6 s。semantic_v2 在 M6 前返回 `MODE_NOT_IMPLEMENTED` 占位）：`src/agent/llm/`（deepseek-flash 客户端、Mock、计价）、`modes.py`、`pipeline.py`（baseline 路径）、`sql_generator.py`（结构化输出 `action=sql|refuse`，refuse → `SEC_LLM_REFUSED`）、`summarizer.py`（含空结果模板）、`chart.py`、`src/api/`。
   验收：`tests/test_api_contract.py` 通过（5 种 status 字段齐全；拦截/追问/拒答时 `executed_sql=null`；baseline 下 Mock LLM 返回 `refuse` 映射为 `blocked_security` 而非 `SQL_PARSE_ERROR`）；Mock 下 baseline 端到端可跑；确认 deepseek-flash 关闭思考模式参数并实测 1 次真实调用。
 - [ ] **M6 semantic_v2**：`router.py`（结构化输出；追问/拒答/实体前置校验/混合请求整单拦截/安全意图；多轮时输出 `rewritten_question`）、`metric_matcher.py`、v2 prompts、ReAct ≤ 2 次。
   验收：`tests/test_security.py` 追加两种 mode 管线参数化用例（Mock LLM 原样产出攻击 SQL，断言同等拦截、`executed_sql=null`）；`tests/test_pipeline.py` 通过（retry=1 成功、retry=2 失败、安全拦截不重试、baseline 不重试、S12/S13/S14/S15/S20 路由正确；带 history 的追问回合生成完整独立的 `rewritten_question`，且下游只使用改写后的问句）。

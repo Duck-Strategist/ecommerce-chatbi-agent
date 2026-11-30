@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +31,16 @@ class Settings(BaseSettings):
     log_dir: Path = Field(default=PROJECT_ROOT / "logs")
     default_mode: Mode = "semantic_v2"
 
-    @field_validator("db_path", "log_dir")
+    # LLM（SPEC §3.5 / D1）：OpenAI 兼容接口；Key 只从环境变量 / .env 读取
+    llm_base_url: str = "https://api.deepseek.com"
+    llm_api_key: SecretStr | None = None
+    llm_model: str = "deepseek-flash"
+    llm_timeout_s: float = Field(default=60.0, gt=0, le=300)
+    llm_max_tokens: int = Field(default=2_048, gt=0, le=8_192)
+    llm_thinking: bool = False  # 默认关闭思考模式：SQL 生成 / 总结不需要长推理
+    models_config_path: Path = Field(default=PROJECT_ROOT / "config" / "models.yaml")
+
+    @field_validator("db_path", "log_dir", "models_config_path")
     @classmethod
     def _resolve_against_root(cls, value: Path) -> Path:
         return value if value.is_absolute() else (PROJECT_ROOT / value).resolve()
