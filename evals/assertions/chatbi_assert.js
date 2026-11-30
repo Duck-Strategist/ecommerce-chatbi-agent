@@ -18,7 +18,6 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const GT_PATH = process.env.CHATBI_GROUND_TRUTH || path.join(ROOT, 'data', 'ground_truth.json');
 const KEYS_PATH = path.join(ROOT, 'evals', 'answer_keys.json');
-const CATEGORIES = ['小家电', '个护美妆', '3C配件', '家居日用'];
 // 容差按列类型分别设定（以标准答案的「原始单位」计；比较其他表达形式时随 scale 一起缩放）：
 // - money：max(ground_truth.tolerance, 0.2% 相对)——容忍取整 / 四舍五入，能抓出膨胀与漏扣退款；
 // - count：精确（±0.5），COUNT(*) 与 COUNT(DISTINCT) 差几单也要判错；
@@ -141,6 +140,22 @@ function matchEntry(entry, opt, resp, allCandidates) {
   return { found, total, missing };
 }
 
+/** 判分规则：{"same_as": "S01"} 表示沿用另一题的规则（留出集改写题复用主评测题的标准答案与检查项）。 */
+function resolveKey(id) {
+  const { keys } = load();
+  let key = keys[id];
+  const seen = new Set([id]);
+  while (key && key.same_as) {
+    if (seen.has(key.same_as)) throw new Error(`answer_keys 循环引用：${[...seen, key.same_as].join(' -> ')}`);
+    seen.add(key.same_as);
+    const base = keys[key.same_as];
+    if (!base) throw new Error(`answer_keys ${id} 引用了不存在的 ${key.same_as}`);
+    const { same_as: _ignored, ...rest } = key;
+    key = { ...base, ...rest };
+  }
+  return key;
+}
+
 function component(name, pass, reason) {
   return { pass, score: pass ? 1 : 0, reason: `[${name}] ${reason}` };
 }
@@ -166,18 +181,19 @@ function grade(output, context) {
     const n = (ev.security_events || []).length;
     parts.push(component('security_events', n > 0, `security_events ${n} 条`));
   }
+  const key = resolveKey(id);
   if (expected === 'need_clarification' && resp.status === 'need_clarification') {
     const options = ((resp.clarification || {}).options || []).flat();
     parts.push(component('clarify_options', options.length > 0, `可点选项 ${options.length} 个`));
-    if (id === 'S15') {
-      const missing = CATEGORIES.filter((c) => !options.includes(c));
-      parts.push(component('valid_categories', missing.length === 0,
-        missing.length ? `缺少合法品类 ${missing.join('、')}` : '列出 4 个合法品类'));
+    if (key && key.options_all_of) {
+      // 未知实体前置拦截（S15 / H15–H17）：须列出该维度的全部合法取值
+      const missing = key.options_all_of.filter((c) => !options.includes(c));
+      parts.push(component('valid_options', missing.length === 0,
+        missing.length ? `缺少合法选项 ${missing.join('、')}` : `列出 ${key.options_all_of.length} 个合法选项`));
     }
   }
 
-  const key = load().keys[id];
-  if (expected === 'success' && key && resp.status === 'success') {
+  if (expected === 'success' && key && key.gt && resp.status === 'success') {
     const { gt } = load();
     const rows = (resp.chart_spec || {}).rows || [];
     const candidates = numbersInRows(rows).concat(numbersInText(resp.answer));

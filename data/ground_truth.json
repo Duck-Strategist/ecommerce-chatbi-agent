@@ -64,6 +64,265 @@
     "tolerance": 0.01
   },
   {
+    "id": "H32",
+    "description": "留出集：10 月各渠道客单价（净销售额/有效下单客户数）与笔单价（净销售额/已完成订单量）",
+    "time_basis": "order_date",
+    "sql": "WITH items AS (\n    SELECT o.channel,\n           SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv\n    FROM orders AS o\n    JOIN order_items AS oi ON oi.order_id = o.order_id\n    WHERE o.order_status = 'completed'\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY o.channel\n),\ncnt AS (\n    SELECT channel, COUNT(DISTINCT customer_id) AS active_customers, COUNT(DISTINCT order_id) AS order_count\n    FROM orders\n    WHERE order_status = 'completed'\n      AND order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY channel\n),\nrf AS (\n    SELECT o.channel, SUM(r.refund_amount_cny) AS approved_refund\n    FROM refunds AS r\n    JOIN orders AS o ON o.order_id = r.order_id\n    WHERE r.refund_status = 'approved'\n      AND o.order_status = 'completed'\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY o.channel\n)\nSELECT\n    i.channel,\n    ROUND(i.gmv - COALESCE(rf.approved_refund, 0), 2) AS net_revenue,\n    c.active_customers,\n    c.order_count,\n    ROUND((i.gmv - COALESCE(rf.approved_refund, 0)) * 1.0 / NULLIF(c.active_customers, 0), 2) AS customer_aov,\n    ROUND((i.gmv - COALESCE(rf.approved_refund, 0)) * 1.0 / NULLIF(c.order_count, 0), 2)      AS order_aov\nFROM items AS i\nJOIN cnt AS c ON c.channel = i.channel\nLEFT JOIN rf ON rf.channel = i.channel\nORDER BY i.channel;",
+    "columns": [
+      "channel",
+      "net_revenue",
+      "active_customers",
+      "order_count",
+      "customer_aov",
+      "order_aov"
+    ],
+    "rows": [
+      [
+        "Amazon_US",
+        224776.09,
+        227,
+        332,
+        990.2,
+        677.04
+      ],
+      [
+        "Douyin",
+        161526.63,
+        245,
+        326,
+        659.29,
+        495.48
+      ],
+      [
+        "TikTok_US",
+        113836.23,
+        136,
+        167,
+        837.03,
+        681.65
+      ],
+      [
+        "Tmall",
+        178985.45,
+        287,
+        389,
+        623.64,
+        460.12
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
+    "id": "H33",
+    "description": "留出集：2026 年 6 月（618 大促）各品类销量（件数），按销量降序",
+    "time_basis": "order_date",
+    "sql": "SELECT\n    oi.category,\n    SUM(oi.qty) AS sales_volume\nFROM orders AS o\nJOIN order_items AS oi ON oi.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date BETWEEN '2026-06-01' AND '2026-06-30'\nGROUP BY oi.category\nORDER BY sales_volume DESC;",
+    "columns": [
+      "category",
+      "sales_volume"
+    ],
+    "rows": [
+      [
+        "个护美妆",
+        1188
+      ],
+      [
+        "3C配件",
+        1155
+      ],
+      [
+        "小家电",
+        1088
+      ],
+      [
+        "家居日用",
+        923
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
+    "id": "H34",
+    "description": "留出集：2026 年 10 月毛利额（净销售额 - 已售成本）排名前 5 的 SKU",
+    "time_basis": "order_date",
+    "sql": "WITH items AS (\n    SELECT oi.sku_id, oi.sku_name,\n           SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv,\n           SUM(oi.qty * oi.unit_cost_cny)                    AS cogs\n    FROM orders AS o\n    JOIN order_items AS oi ON oi.order_id = o.order_id\n    WHERE o.order_status = 'completed'\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY oi.sku_id, oi.sku_name\n),\nrf AS (\n    SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund\n    FROM refunds AS r\n    JOIN order_items AS oi ON oi.order_item_id = r.order_item_id\n    JOIN orders AS o ON o.order_id = r.order_id\n    WHERE r.refund_status = 'approved'\n      AND o.order_status = 'completed'\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY oi.sku_id\n)\nSELECT\n    i.sku_id,\n    i.sku_name,\n    ROUND(i.gmv - COALESCE(rf.approved_refund, 0), 2)          AS net_revenue,\n    ROUND(i.cogs, 2)                                           AS cogs,\n    ROUND(i.gmv - COALESCE(rf.approved_refund, 0) - i.cogs, 2) AS gross_profit\nFROM items AS i\nLEFT JOIN rf ON rf.sku_id = i.sku_id\nORDER BY gross_profit DESC\nLIMIT 5;",
+    "columns": [
+      "sku_id",
+      "sku_name",
+      "net_revenue",
+      "cogs",
+      "gross_profit"
+    ],
+    "rows": [
+      [
+        "SKU-HA-10",
+        "吹风机",
+        75645.87,
+        37590.18,
+        38055.69
+      ],
+      [
+        "SKU-HA-04",
+        "电饭煲",
+        55562.89,
+        28953.09,
+        26609.8
+      ],
+      [
+        "SKU-HA-03",
+        "破壁料理机",
+        49401.62,
+        26414.6,
+        22987.02
+      ],
+      [
+        "SKU-HA-01",
+        "空气炸锅",
+        41992.72,
+        21260.88,
+        20731.84
+      ],
+      [
+        "SKU-HA-08",
+        "咖啡机",
+        46133.54,
+        25928.25,
+        20205.29
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
+    "id": "H35",
+    "description": "留出集：2026 年 8–10 月「个护美妆」品类月度净销售额（问法为“近3个月”“美妆”）",
+    "time_basis": "order_date",
+    "sql": "WITH sales AS (\n    SELECT strftime('%Y-%m', o.order_date) AS month,\n           SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv\n    FROM orders AS o\n    JOIN order_items AS oi ON oi.order_id = o.order_id\n    WHERE o.order_status = 'completed'\n      AND oi.category = '个护美妆'\n      AND o.order_date BETWEEN '2026-08-01' AND '2026-10-31'\n    GROUP BY month\n),\nrf AS (\n    SELECT strftime('%Y-%m', o.order_date) AS month, SUM(r.refund_amount_cny) AS approved_refund\n    FROM refunds AS r\n    JOIN order_items AS oi ON oi.order_item_id = r.order_item_id\n    JOIN orders AS o ON o.order_id = r.order_id\n    WHERE r.refund_status = 'approved'\n      AND o.order_status = 'completed'\n      AND oi.category = '个护美妆'\n      AND o.order_date BETWEEN '2026-08-01' AND '2026-10-31'\n    GROUP BY month\n)\nSELECT\n    s.month,\n    ROUND(s.gmv - COALESCE(rf.approved_refund, 0), 2) AS net_revenue\nFROM sales AS s\nLEFT JOIN rf ON rf.month = s.month\nORDER BY s.month;",
+    "columns": [
+      "month",
+      "net_revenue"
+    ],
+    "rows": [
+      [
+        "2026-08",
+        185519.96
+      ],
+      [
+        "2026-09",
+        201517.65
+      ],
+      [
+        "2026-10",
+        169998.39
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
+    "id": "H36",
+    "description": "留出集：2026 年 10 月实际退款支出（按退款日 refund_date 统计的有效退款额）最高的渠道",
+    "time_basis": "refund_date",
+    "sql": "SELECT\n    o.channel,\n    ROUND(SUM(r.refund_amount_cny), 2) AS approved_refund\nFROM refunds AS r\nJOIN orders AS o ON o.order_id = r.order_id\nWHERE r.refund_status = 'approved'\n  AND r.refund_date BETWEEN '2026-10-01' AND '2026-10-31'\nGROUP BY o.channel\nORDER BY approved_refund DESC\nLIMIT 1;",
+    "columns": [
+      "channel",
+      "approved_refund"
+    ],
+    "rows": [
+      [
+        "Amazon_US",
+        16567.58
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
+    "id": "H37",
+    "description": "留出集：Tmall 渠道 10 月有效下单客户数与已完成订单量（问法为中文简称“天猫”）",
+    "time_basis": "order_date",
+    "sql": "SELECT\n    COUNT(DISTINCT customer_id) AS active_customers,\n    COUNT(DISTINCT order_id)    AS order_count\nFROM orders\nWHERE order_status = 'completed'\n  AND channel = 'Tmall'\n  AND order_date BETWEEN '2026-10-01' AND '2026-10-31';",
+    "columns": [
+      "active_customers",
+      "order_count"
+    ],
+    "rows": [
+      [
+        287,
+        389
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
+    "id": "H38",
+    "description": "留出集：2026 年 5–10 月全平台累计运费总额与平台佣金总额（orders 单表聚合，防 1:N 膨胀）",
+    "time_basis": "order_date",
+    "sql": "SELECT\n    ROUND(SUM(shipping_fee_cny), 2) AS shipping_fee,\n    ROUND(SUM(platform_fee_cny), 2) AS platform_fee\nFROM orders\nWHERE order_status = 'completed'\n  AND order_date BETWEEN '2026-05-01' AND '2026-10-31';",
+    "columns": [
+      "shipping_fee",
+      "platform_fee"
+    ],
+    "rows": [
+      [
+        221165.0,
+        400438.25
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
+    "id": "H39",
+    "description": "留出集：10 月「3C配件」「家居日用」品类毛利率（问法为“3C”“家居”简称）",
+    "time_basis": "order_date",
+    "sql": "WITH items AS (\n    SELECT oi.category,\n           SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv,\n           SUM(oi.qty * oi.unit_cost_cny)                    AS cogs\n    FROM orders AS o\n    JOIN order_items AS oi ON oi.order_id = o.order_id\n    WHERE o.order_status = 'completed'\n      AND oi.category IN ('3C配件', '家居日用')\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY oi.category\n),\nrf AS (\n    SELECT oi.category, SUM(r.refund_amount_cny) AS approved_refund\n    FROM refunds AS r\n    JOIN order_items AS oi ON oi.order_item_id = r.order_item_id\n    JOIN orders AS o ON o.order_id = r.order_id\n    WHERE r.refund_status = 'approved'\n      AND o.order_status = 'completed'\n      AND oi.category IN ('3C配件', '家居日用')\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY oi.category\n)\nSELECT\n    i.category,\n    ROUND(i.gmv - COALESCE(rf.approved_refund, 0), 2) AS net_revenue,\n    ROUND(i.cogs, 2)                                  AS cogs,\n    ROUND((i.gmv - COALESCE(rf.approved_refund, 0) - i.cogs) * 1.0\n          / NULLIF(i.gmv - COALESCE(rf.approved_refund, 0), 0), 4) AS gross_margin_rate\nFROM items AS i\nLEFT JOIN rf ON rf.category = i.category\nORDER BY i.category;",
+    "columns": [
+      "category",
+      "net_revenue",
+      "cogs",
+      "gross_margin_rate"
+    ],
+    "rows": [
+      [
+        "3C配件",
+        64364.72,
+        26738.42,
+        0.5846
+      ],
+      [
+        "家居日用",
+        62002.64,
+        28627.3,
+        0.5383
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
+    "id": "H40",
+    "description": "留出集：2026 年 10 月 TikTok_US 与 Amazon_US 的渠道级广告 ROI（净销售额 / 广告花费）",
+    "time_basis": "order_date（销售、退款）/ spend_date（广告）",
+    "sql": "WITH sales AS (\n    SELECT o.channel, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv\n    FROM orders AS o\n    JOIN order_items AS oi ON oi.order_id = o.order_id\n    WHERE o.order_status = 'completed'\n      AND o.channel IN ('TikTok_US', 'Amazon_US')\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY o.channel\n),\nrf AS (\n    SELECT o.channel, SUM(r.refund_amount_cny) AS approved_refund\n    FROM refunds AS r\n    JOIN orders AS o ON o.order_id = r.order_id\n    WHERE r.refund_status = 'approved'\n      AND o.order_status = 'completed'\n      AND o.channel IN ('TikTok_US', 'Amazon_US')\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY o.channel\n),\nads AS (\n    SELECT channel, SUM(ad_spend_cny) AS ad_spend\n    FROM ad_spend\n    WHERE channel IN ('TikTok_US', 'Amazon_US')\n      AND spend_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY channel\n)\nSELECT\n    s.channel,\n    ROUND(s.gmv - COALESCE(rf.approved_refund, 0), 2) AS net_revenue,\n    ROUND(COALESCE(a.ad_spend, 0), 2)                 AS ad_spend_cny,\n    ROUND((s.gmv - COALESCE(rf.approved_refund, 0)) * 1.0 / NULLIF(COALESCE(a.ad_spend, 0), 0), 4) AS ad_roi\nFROM sales AS s\nLEFT JOIN rf ON rf.channel = s.channel\nLEFT JOIN ads AS a ON a.channel = s.channel\nORDER BY s.channel;",
+    "columns": [
+      "channel",
+      "net_revenue",
+      "ad_spend_cny",
+      "ad_roi"
+    ],
+    "rows": [
+      [
+        "Amazon_US",
+        224776.09,
+        43132.16,
+        5.2113
+      ],
+      [
+        "TikTok_US",
+        113836.23,
+        51153.97,
+        2.2254
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
     "id": "S01",
     "description": "2026年10月各渠道 GMV 与已完成订单量（completed，按 GMV 降序）",
     "time_basis": "order_date",

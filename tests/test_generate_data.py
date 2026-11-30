@@ -16,6 +16,7 @@ from src.db import schema
 EXPECTED_GT_IDS = {
     "CORE_TOTALS", "S01", "S02", "S03", "S03_refund_date", "S04", "S05", "S06",
     "S07", "S08", "S09", "S10", "S11", "S16", "S16_category", "H02",
+    "H32", "H33", "H34", "H35", "H36", "H37", "H38", "H39", "H40",
 }
 
 
@@ -115,6 +116,27 @@ def test_ground_truth_structure(ground_truth):
         assert entry["rows"], entry["id"]
         assert all(len(row) == len(entry["columns"]) for row in entry["rows"])
         assert entry["tolerance"] == gd.GT_TOLERANCE
+
+
+def test_holdout_ground_truth_agrees_with_main_entries(ground_truth):
+    """留出集新增的标准 SQL 与主评测题互相印证：同一口径在不同 SQL 中算出的值必须一致。"""
+    gt = ground_truth
+
+    def row(entry_id: str, label: str) -> dict:
+        e = gt[entry_id]
+        return dict(zip(e["columns"], next(r for r in e["rows"] if label in r)))
+
+    core = dict(zip(gt["CORE_TOTALS"]["columns"], gt["CORE_TOTALS"]["rows"][0]))
+    h38 = dict(zip(gt["H38"]["columns"], gt["H38"]["rows"][0]))
+    assert h38["shipping_fee"] == pytest.approx(core["shipping_fee"], abs=0.01)  # 全时段 = 全量 completed
+    assert h38["platform_fee"] == pytest.approx(core["platform_fee"], abs=0.01)
+    assert dict(zip(gt["H37"]["columns"], gt["H37"]["rows"][0]))["order_count"] == row("S01", "Tmall")["order_count"]
+    s04 = dict(zip(gt["S04"]["columns"], gt["S04"]["rows"][0]))
+    assert row("H32", "Amazon_US")["customer_aov"] == pytest.approx(s04["customer_aov"], abs=0.01)
+    assert row("H40", "TikTok_US")["ad_roi"] == pytest.approx(row("S16", "2026-10")["ad_roi"], abs=1e-4)
+    assert row("H35", "2026-10")["net_revenue"] == pytest.approx(row("S07", "个护美妆")["net_revenue"], abs=0.01)
+    assert row("H39", "3C配件")["net_revenue"] == pytest.approx(row("S07", "3C配件")["net_revenue"], abs=0.01)
+    assert len(gt["H34"]["rows"]) == 5 and len(gt["H36"]["rows"]) == 1
 
 
 def test_ground_truth_semantics(ground_truth, ro_conn):

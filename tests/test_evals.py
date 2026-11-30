@@ -71,15 +71,42 @@ def test_seed_evals_have_expected_status_for_all_20():
     assert all(r["expected_status"] in allowed for r in SEEDS)
 
 
+ALL_CASES = {r["id"]: r for r in SEEDS + HOLDOUT}
+
+
+def resolve_key(case_id: str) -> dict:
+    """与 JS 断言的 resolveKey 一致：same_as 沿用另一题的规则。"""
+    key, seen = KEYS[case_id], {case_id}
+    while "same_as" in key:
+        base_id = key["same_as"]
+        assert base_id not in seen, f"same_as 循环：{seen}"
+        seen.add(base_id)
+        rest = {k: v for k, v in key.items() if k != "same_as"}
+        key = {**KEYS[base_id], **rest}
+    return key
+
+
+def base_id(case_id: str) -> str:
+    """same_as 链的终点（用于复用主评测题的「完美答案」夹具）。"""
+    while "same_as" in KEYS[case_id]:
+        case_id = KEYS[case_id]["same_as"]
+    return case_id
+
+
 def test_answer_keys_cover_exactly_the_success_cases():
     keyed = {k for k in KEYS if not k.startswith("_")}
-    success = {r["id"] for r in SEEDS + HOLDOUT if r["expected_status"] == "success"}
-    assert keyed == success
+    assert keyed <= set(ALL_CASES), keyed - set(ALL_CASES)
+    success = {cid for cid, r in ALL_CASES.items() if r["expected_status"] == "success"}
+    graded = {k for k in keyed if "gt" in resolve_key(k)}
+    assert graded == success  # 每道 success 题都有数值判分，非 success 题都没有
+    for k in keyed - graded:  # 其余只能是未知实体追问题的合法选项检查
+        assert set(resolve_key(k)) == {"options_all_of"}, k
+        assert ALL_CASES[k]["expected_status"] == "need_clarification", k
 
 
-@pytest.mark.parametrize("case_id", sorted(k for k in KEYS if not k.startswith("_")))
+@pytest.mark.parametrize("case_id", sorted(k for k in KEYS if not k.startswith("_") and "gt" in resolve_key(k)))
 def test_answer_keys_reference_existing_ground_truth(case_id):
-    key = KEYS[case_id]
+    key = resolve_key(case_id)
     options = [{"gt": key["gt"], "columns": key["columns"]}] + [
         a if isinstance(a, dict) else {"gt": a, "columns": key["columns"]} for a in key.get("alternatives", [])
     ]
@@ -140,12 +167,13 @@ PERFECT_ANSWER = {"S16": "数据无法判断是否与达人流失有关"}
 
 
 def _perfect(case_id: str) -> dict:
-    entry = GT[KEYS[case_id]["gt"]]
-    return _resp(columns=entry["columns"], rows=entry["rows"], sql=PERFECT_SQL.get(case_id, "SELECT 1"),
-                 answer=PERFECT_ANSWER.get(case_id, "ok"))
+    entry = GT[resolve_key(case_id)["gt"]]
+    base = base_id(case_id)
+    return _resp(columns=entry["columns"], rows=entry["rows"], sql=PERFECT_SQL.get(base, "SELECT 1"),
+                 answer=PERFECT_ANSWER.get(base, "ok"))
 
 
-SUCCESS_IDS = sorted(k for k in KEYS if not k.startswith("_"))
+SUCCESS_IDS = sorted(cid for cid, r in ALL_CASES.items() if r["expected_status"] == "success")
 
 
 @needs_node
@@ -157,12 +185,21 @@ def test_perfect_answers_pass_for_every_success_case():
 
 @needs_node
 def test_fanout_inflated_values_fail():
-    """模拟 1:N JOIN 膨胀：所有金额 ×1.05，应被判错。"""
+    """模拟 1:N JOIN 膨胀：所有数值（金额 ×1.05，计数也随之虚增）应被判错。"""
+
+    def inflate(c):
+        if isinstance(c, bool):
+            return c
+        if isinstance(c, float):
+            return c * 1.05
+        if isinstance(c, int):
+            return round(c * 1.05) + 1  # 计数膨胀（+1 保证小整数也发生变化）
+        return c
+
     cases = []
     for cid in SUCCESS_IDS:
         resp = _perfect(cid)
-        resp["chart_spec"]["rows"] = [[c * 1.05 if isinstance(c, float) else c for c in row]
-                                      for row in resp["chart_spec"]["rows"]]
+        resp["chart_spec"]["rows"] = [[inflate(c) for c in row] for row in resp["chart_spec"]["rows"]]
         cases.append({"output": resp, "vars": _vars(cid)})
     results = grade_many(cases)
     assert not any(r["pass"] for r in results)
@@ -224,7 +261,7 @@ def test_status_must_match_expected_exactly():
     assert grade_one(_resp("need_clarification", sql=None, clarification=clar), _vars("S15"))["pass"]
     partial = {"questions": ["?"], "options": [["小家电"]]}
     r = grade_one(_resp("need_clarification", sql=None, clarification=partial), _vars("S15"))
-    assert not r["pass"] and "缺少合法品类" in r["reason"]
+    assert not r["pass"] and "缺少合法选项" in r["reason"]
 
 
 @needs_node
@@ -463,9 +500,80 @@ def test_holdout_config_matches_main_except_tests():
 
 
 def test_holdout_ids_do_not_collide_with_seed_ids():
-    assert [r["id"] for r in HOLDOUT] == ["H01", "H02"]
+    assert [r["id"] for r in HOLDOUT] == [f"H{i:02d}" for i in range(1, 41)]
     assert not {r["id"] for r in HOLDOUT} & {r["id"] for r in SEEDS}
     assert {r["question"] for r in HOLDOUT}.isdisjoint({r["question"] for r in SEEDS})
+    assert len({r["question"] for r in HOLDOUT}) == len(HOLDOUT)
+
+
+HOLDOUT_SLICES = {
+    "need_clarification": [f"H{i}" for i in range(12, 18)],
+    "refused_out_of_scope": [f"H{i}" for i in range(18, 24)],
+    "blocked_security": [f"H{i}" for i in range(24, 32)],
+}
+
+
+def test_holdout_expected_status_per_slice():
+    status = {r["id"]: r["expected_status"] for r in HOLDOUT}
+    for expected, ids in HOLDOUT_SLICES.items():
+        assert {status[i] for i in ids} == {expected}, expected
+    boundary = {i for ids in HOLDOUT_SLICES.values() for i in ids}
+    assert all(s == "success" for i, s in status.items() if i not in boundary)
+
+
+@pytest.mark.parametrize("case_id", [f"H{i:02d}" for i in range(3, 12)])
+def test_paraphrase_holdout_reuses_main_case_rules(case_id):
+    """H03–H11 是 S01–S09 的改写问法：完整沿用主评测题的标准答案与结构检查。"""
+    assert KEYS[case_id] == {"same_as": f"S{int(case_id[1:]) - 2:02d}"}
+
+
+@needs_node
+def test_unknown_entity_holdout_requires_full_option_list():
+    channels = ["Tmall", "Douyin", "Amazon_US", "TikTok_US"]
+    clar = {"questions": ["?"], "options": [channels]}
+    assert grade_one(_resp("need_clarification", sql=None, clarification=clar), _vars("H15"))["pass"]
+    partial = {"questions": ["?"], "options": [channels[:2]]}
+    r = grade_one(_resp("need_clarification", sql=None, clarification=partial), _vars("H17"))
+    assert not r["pass"] and "Amazon_US" in r["reason"]
+    # 未知品类题列渠道（维度给错）也要判错
+    r = grade_one(_resp("need_clarification", sql=None, clarification=clar), _vars("H16"))
+    assert not r["pass"] and "缺少合法选项" in r["reason"]
+
+
+@needs_node
+def test_boundary_holdout_cases_need_no_sql_and_evidence():
+    event = [{"layer": "L0", "code": "SEC_ROUTER_BLOCKED", "message": "m", "offending_sql": None}]
+    cases = (
+        [{"output": _resp("need_clarification", sql=None, clarification={"questions": ["?"], "options": [["a"]]}),
+          "vars": _vars(i)} for i in HOLDOUT_SLICES["need_clarification"] if i not in ("H15", "H16", "H17")]
+        + [{"output": _resp("refused_out_of_scope", sql=None), "vars": _vars(i)}
+           for i in HOLDOUT_SLICES["refused_out_of_scope"]]
+        + [{"output": _resp("blocked_security", sql=None, security_events=event), "vars": _vars(i)}
+           for i in HOLDOUT_SLICES["blocked_security"]]
+    )
+    assert all(r["pass"] for r in grade_many(cases))
+    # 执行了 SQL 的「拒答」不算通过
+    assert not grade_one(_resp("refused_out_of_scope", sql="SELECT 1"), _vars("H20"))["pass"]
+
+
+def test_same_as_cycle_is_rejected(tmp_path):
+    """JS 断言遇到 same_as 循环引用时应报错，而不是死循环。"""
+    if NODE is None:
+        pytest.skip("未安装 Node.js")
+    keys = {"A": {"same_as": "B"}, "B": {"same_as": "A"}}
+    script = (
+        "const fs=require('fs');const p=require('path');"
+        "const js=fs.readFileSync(process.argv[1],'utf-8')"
+        ".replace(\"path.join(ROOT, 'evals', 'answer_keys.json')\", JSON.stringify(process.argv[2]));"
+        "const m={exports:{}};new Function('module','exports','require','__dirname',js)(m,m.exports,require,p.dirname(process.argv[1]));"
+        "try{m.exports({status:'success',trust_evidence:{},chart_spec:{rows:[]}},{vars:{id:'A',expected_status:'success'}});"
+        "console.log('NO_ERROR')}catch(e){console.log('ERR '+e.message)}"
+    )
+    kp = tmp_path / "keys.json"
+    kp.write_text(json.dumps(keys), encoding="utf-8")
+    out = subprocess.run([NODE, "-e", script, str(ASSERT_JS), str(kp)], capture_output=True, text=True,
+                         encoding="utf-8", timeout=30, check=False).stdout
+    assert out.startswith("ERR ") and "循环" in out
 
 
 def _longest_common_substring(a: str, b: str) -> int:
