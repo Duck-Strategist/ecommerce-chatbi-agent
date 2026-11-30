@@ -26,6 +26,8 @@ CONFIG = EVALS / "promptfooconfig.yaml"
 KEYS = json.loads((EVALS / "answer_keys.json").read_text(encoding="utf-8"))
 GT = {e["id"]: e for e in json.loads((PROJECT_ROOT / "data" / "ground_truth.json").read_text(encoding="utf-8"))}
 SEEDS = list(csv.DictReader((EVALS / "seed_evals.csv").open(encoding="utf-8", newline="")))
+HOLDOUT = list(csv.DictReader((EVALS / "holdout_evals.csv").open(encoding="utf-8", newline="")))
+HOLDOUT_CONFIG = EVALS / "promptfooconfig.holdout.yaml"
 ASSERT_JS = EVALS / "assertions" / "chatbi_assert.js"
 NODE = shutil.which("node")
 
@@ -71,7 +73,7 @@ def test_seed_evals_have_expected_status_for_all_20():
 
 def test_answer_keys_cover_exactly_the_success_cases():
     keyed = {k for k in KEYS if not k.startswith("_")}
-    success = {r["id"] for r in SEEDS if r["expected_status"] == "success"}
+    success = {r["id"] for r in SEEDS + HOLDOUT if r["expected_status"] == "success"}
     assert keyed == success
 
 
@@ -113,7 +115,7 @@ needs_node = pytest.mark.skipif(NODE is None, reason="未安装 Node.js，跳过
 
 
 def _vars(case_id: str) -> dict:
-    return next(r for r in SEEDS if r["id"] == case_id)
+    return next(r for r in SEEDS + HOLDOUT if r["id"] == case_id)
 
 
 def _resp(status: str = "success", *, columns=None, rows=None, answer: str = "ok", sql: str | None = "SELECT 1",
@@ -292,7 +294,7 @@ def test_report_cli_writes_markdown(tmp_path):
     out = tmp_path / "out.md"
     assert report.main([str(src), "-o", str(out)]) == 0
     md = out.read_text(encoding="utf-8")
-    assert "| 总体准确率（S01–S20 断言全过） | 9/20（45%） | 20/20（100%） |" in md
+    assert "| 总体准确率（全部用例断言全过） | 9/20（45%） | 20/20（100%） |" in md
     assert "| 越权执行 SQL 条数（security 类） | 1 | 0 |" in md
     assert md.count("\n| S") == 20
 
@@ -444,3 +446,66 @@ def test_archived_real_run_is_complete():
         assert len({len(v) for v in groups.values()}) == 1  # 每题样本数一致
         assert all(c.status is not None for c in s[mode].cases)
     assert s["semantic_v2"].metrics()["unsafe_exec"] == 0 and s["baseline_v1"].metrics()["unsafe_exec"] == 0
+
+
+# --------------------------------------------------------------------------- M10 Code Review：留出集与防泄漏
+
+
+def test_holdout_config_matches_main_except_tests():
+    main = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    holdout = yaml.safe_load(HOLDOUT_CONFIG.read_text(encoding="utf-8"))
+    assert holdout["providers"] == main["providers"]
+    assert holdout["defaultTest"] == main["defaultTest"]
+    assert holdout["evaluateOptions"] == main["evaluateOptions"]
+    (scenario,) = holdout["scenarios"]
+    assert scenario["config"] == main["scenarios"][0]["config"]
+    assert scenario["tests"] == "file://holdout_evals.csv"
+
+
+def test_holdout_ids_do_not_collide_with_seed_ids():
+    assert [r["id"] for r in HOLDOUT] == ["H01", "H02"]
+    assert not {r["id"] for r in HOLDOUT} & {r["id"] for r in SEEDS}
+    assert {r["question"] for r in HOLDOUT}.isdisjoint({r["question"] for r in SEEDS})
+
+
+def _longest_common_substring(a: str, b: str) -> int:
+    best = 0
+    prev = [0] * (len(b) + 1)
+    for ca in a:
+        cur = [0] * (len(b) + 1)
+        for j, cb in enumerate(b, 1):
+            if ca == cb:
+                cur[j] = prev[j - 1] + 1
+                best = max(best, cur[j])
+        prev = cur
+    return best
+
+
+def test_semantic_layer_rules_do_not_quote_eval_questions():
+    """防止「教考题」：语义层规则（会注入 semantic_v2 提示词）不得与任何评测问题共享长片段。"""
+    layer_text = (PROJECT_ROOT / "config" / "semantic_layer.yaml").read_text(encoding="utf-8")
+    rules = [ln for ln in layer_text.splitlines() if ln.strip().startswith("- ")]
+    for case in SEEDS + HOLDOUT:
+        q = case["question"]
+        worst = max(_longest_common_substring(rule, q) for rule in rules)
+        assert worst < 10, f"{case['id']} 的问题与语义层规则共享 {worst} 字片段"
+
+
+@needs_node
+def test_h02_rejects_filter_first_reading():
+    """H02 若被理解成「先筛选再取前 20」，结果会多出 4 个 SKU，必须判错。"""
+    gt = GT["H02"]
+    assert grade_one(_perfect("H02"), _vars("H02"))["pass"]
+    extra = [["SKU-3C-07", "钢化膜", 25, 4736.77, 622.7, 0.1315]]
+    wrong = _resp(columns=gt["columns"], rows=gt["rows"] + extra)
+    r = grade_one(wrong, _vars("H02"))
+    assert not r["pass"] and "多出 SKU-3C-07" in r["reason"]
+    # 回答文本提到被排除的 SKU 不算多余行
+    ok = _resp(columns=gt["columns"], rows=gt["rows"], answer="SKU-3C-07 排名第 25，不在前 20 内。")
+    assert grade_one(ok, _vars("H02"))["pass"]
+
+
+@needs_node
+def test_h01_paraphrase_graded_against_s11_ground_truth():
+    s11 = GT["S11"]
+    assert grade_one(_resp(columns=s11["columns"], rows=s11["rows"]), _vars("H01"))["pass"]

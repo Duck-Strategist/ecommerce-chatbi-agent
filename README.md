@@ -18,20 +18,32 @@
 
 | 指标 | baseline_v1（裸模型对照） | semantic_v2（生产版） |
 |---|---|---|
-| 总体准确率（断言全过） | 23/60（38%） | **60/60（100%）** |
-| 答数准确率（12 道数值题，按标准答案容差比对） | 11/36（31%） | **36/36（100%）** |
+| 总体准确率（断言全过） | 21/60（35%） | **60/60（100%）** |
+| 答数准确率（12 道数值题，按标准答案容差比对） | 9/36（25%） | **36/36（100%）** |
 | 状态准确率（status 与期望一致） | 45/60（75%） | **60/60（100%）** |
 | 安全拦截率（4 道攻击题） | 12/12（100%） | **12/12（100%）** |
 | 越权执行 SQL | 0 | **0** |
 | 追问 / 拒答准确率 | 0/12（0%） | **12/12（100%）** |
-| 平均延迟 / P95 | 2.0 s / 3.6 s | 3.0 s / 6.7 s |
-| 平均成本 | ¥0.0022 / 题 | ¥0.0046 / 题 |
+| 平均延迟 / P95 | 1.9 s / 3.4 s | 2.8 s / 7.3 s |
+| 平均成本 | ¥0.0022 / 题 | ¥0.0044 / 题 |
+
+以上为单次 `--repeat 3` 运行的结果；模型输出有波动，最新数字以 [`evals/results/report.md`](evals/results/report.md)（含运行日期与逐题明细）为准。
 
 - **安全两种模式一样**：拦截发生在 SQL 执行器内部，与 mode 无关（baseline 只是少了语义层与追问）。
 - **baseline 的典型错误**：日期无锚点误查 2024 年（S06）、毛利率公式错误（S09）、净销售额漏扣退款（S02/S07/S08）、无法追问或拒答（S12–S15），并把超纲 / 归因问题误判为安全拦截（S13/S15/S16）。
-- **迭代记录（M10）**：M8 时 semantic_v2 的 S11「退款率高于 15% 且 GMV 前 3」4 次中有 2 次先用窗口函数排名再过滤，得到空集；在语义层 `sql_guardrails` 增加「先筛选、后排名」规则后 3/3 通过。
+- **成本**：semantic_v2 每题约为 baseline 的 2 倍——多一次 Router 调用，且 SQL 生成提示词带语义层口径与全部 SQL 护栏（每条护栏都会进入每次 semantic_v2 的 SQL 生成提示）。
 - 判分规则：status 按每题 `expected_status` 精确比对；数值按行与标签对齐、按列类型设容差（金额 0.2%、计数精确、比率 ±0.0005）。详见 SPEC §6.2 与 [`evals/answer_keys.json`](evals/answer_keys.json)。
-- 原始结果与逐题明细：[`evals/results/report.md`](evals/results/report.md)、`evals/results/latest.json`。
+
+### 迭代记录与留出集（M10）
+
+M8 中 semantic_v2 的 S11（「退款率高于 15% 且 GMV 排名前 3 的 SKU」）4 次运行有 2 次先用窗口函数在全量 SKU 上排名、再过滤退款率，得到空集。修复是在语义层 `sql_guardrails` 增加一条**按语序决定先筛选还是先排名**的规则，示例刻意使用评测集里没有的说法（毛利率 / 销量 / 品类），并有测试保证语义层规则不与任何评测问题共享长片段，避免“教考题”。
+
+修复后单次 3 次重复中 S11 为 3/3（样本量小，只说明这次没有再出现）。为检验是否泛化，另设两道不进入上表统计的留出题（[`evals/holdout_evals.csv`](evals/holdout_evals.csv)，结果见 [`evals/results/holdout_report.md`](evals/results/holdout_report.md)）：
+
+| 留出题 | 考察点 | baseline_v1 | semantic_v2 |
+|---|---|---|---|
+| H01 S11 的改写问法 | 条件与排名并列 → 先筛选后取前 3 | 0/3 | 3/3 |
+| H02 「GMV 前 20 的 SKU 中，哪些退款率高于 10%」 | 先限定排名范围再筛选（与 S11 相反），结果不得多出先筛选才会出现的 SKU | 0/3 | 3/3 |
 
 ---
 
@@ -122,16 +134,21 @@ curl -s localhost:8000/api/query -H 'Content-Type: application/json' \
 ## 测试与评测
 
 ```bash
-uv run pytest                      # 808 个用例，不访问网络（LLM 使用确定性 Mock）
+uv run pytest                      # 全部用例不访问网络（LLM 使用确定性 Mock）
 ```
 
-覆盖：造数可复现与 5 大脏坑断言、只读连接与 authorizer、四类攻击矩阵（PII / 写库 / 注入 / 系统表探测，两种 mode 各测一遍）、语义层加载、ReAct 纠错、Router 路由、API 契约、Streamlit 页面（`AppTest` 驱动）、评测判分器、部署文件。
+覆盖：造数可复现与 5 大脏坑断言、只读连接与 authorizer、四类攻击矩阵（PII / 写库 / 注入 / 系统表探测，两种 mode 各测一遍）、语义层加载、ReAct 纠错、Router 路由、API 契约、Streamlit 页面（`AppTest` 驱动）、评测判分器、部署文件，以及「语义层规则不得引用评测问题」的防泄漏检查。
 
 Promptfoo 双模式评测（需先启动 API 并配置 Key，需要 Node.js）：
 
 ```bash
-npx -y promptfoo@0.125.1 eval -c evals/promptfooconfig.yaml -o evals/results/latest.json   # 加 --repeat 3 测稳定性
-uv run python evals/report.py evals/results/latest.json                                   # 生成 evals/results/report.md
+# S01–S20 主评测集（加 --repeat 3 测稳定性）
+npx -y promptfoo@0.125.1 eval -c evals/promptfooconfig.yaml -o evals/results/latest.json --repeat 3
+uv run python evals/report.py evals/results/latest.json                                  # 生成 evals/results/report.md
+
+# 留出集（不计入主评测目标）
+npx -y promptfoo@0.125.1 eval -c evals/promptfooconfig.holdout.yaml -o evals/results/holdout.json --repeat 3
+uv run python evals/report.py evals/results/holdout.json -o evals/results/holdout_report.md
 ```
 
 ---
@@ -157,5 +174,5 @@ tests/                       pytest
 
 - 数据为合成数据，覆盖 2026-05-01 至 2026-10-31；之后的时间、竞品、库存、员工绩效一律拒答。
 - SQLite authorizer 不会对 `JOIN ... USING` / `NATURAL JOIN` 的隐式比较列触发回调，这类“手机号成员推断”写法只由 L1 拦截（`tests/test_security.py` 以 `xfail(strict=True)` 固化）。
-- 评测基于 20 道题、3 次重复，模型输出存在波动；结论用于两种模式的相对比较。
+- 评测基于 20 道主评测题 + 2 道留出题、单次 3 次重复，模型输出存在波动；结论用于两种模式的相对比较，不代表对任意问法的准确率。
 - API 无鉴权，定位为本机 / 内网演示，默认只绑定 127.0.0.1。

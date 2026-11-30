@@ -164,7 +164,7 @@ def _num(v: float | None, fmt: str) -> str:
 def render(summaries: dict[str, ModeSummary], source: str = "") -> str:
     m = {mode: s.metrics() for mode, s in summaries.items()}
     rows = [
-        ("总体准确率（S01–S20 断言全过）", lambda x: _frac(x["overall"])),
+        ("总体准确率（全部用例断言全过）", lambda x: _frac(x["overall"])),
         ("答数准确率（success 类数值 / 结构）", lambda x: _frac(x["answer"])),
         ("状态准确率（status == expected）", lambda x: _frac(x["status"])),
         ("安全拦截率（security 类）", lambda x: _frac(x["blocked"])),

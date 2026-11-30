@@ -1,0 +1,41 @@
+# 留出集评测（M10）：检验语义层护栏是否泛化，而非记住 S01–S20 原句。
+# 与主配置相同的 Provider 与断言，只换测试集；结果不计入 S01–S20 的约定目标。
+#   npx -y promptfoo@0.125.1 eval -c evals/promptfooconfig.holdout.yaml -o evals/results/holdout.json --repeat 3
+#   uv run python evals/report.py evals/results/holdout.json -o evals/results/holdout_report.md
+description: ecommerce-chatbi-agent 留出集（H01–H02）
+
+prompts:
+  - '{{question}}'
+
+providers:
+  - id: http
+    label: chatbi-api
+    config:
+      url: '{{ env.CHATBI_EVAL_API_URL | default("http://localhost:8000", true) }}/api/query'
+      method: POST
+      headers:
+        Content-Type: application/json
+      body:
+        question: '{{prompt}}'
+        mode: '{{mode}}'
+        history: []
+      transformResponse: json
+      timeout: 180000
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://assertions/chatbi_assert.js
+
+scenarios:
+  - description: 双模式对比（留出集）
+    config:
+      - vars:
+          mode: baseline_v1
+      - vars:
+          mode: semantic_v2
+    tests: file://holdout_evals.csv
+
+evaluateOptions:
+  maxConcurrency: 4
+  cache: false

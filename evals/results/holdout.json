@@ -1,0 +1,3654 @@
+{
+  "evalId": "eval-kga-2026-11-30T08:26:47",
+  "results": {
+    "version": 3,
+    "timestamp": "2026-11-30T08:26:47.698Z",
+    "prompts": [
+      {
+        "id": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "raw": "{{question}}",
+        "label": "{{question}}",
+        "provider": "chatbi-api",
+        "metrics": {
+          "score": 8.5,
+          "testPassCount": 6,
+          "testFailCount": 6,
+          "testErrorCount": 0,
+          "testCacheHitCount": 0,
+          "assertPassCount": 36,
+          "assertFailCount": 18,
+          "totalLatencyMs": 42443,
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 12,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          },
+          "namedScores": {},
+          "namedScoresCount": {},
+          "namedScoreWeights": {},
+          "cost": 0
+        }
+      }
+    ],
+    "results": [
+      {
+        "cost": 0,
+        "error": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+        "gradingResult": {
+          "pass": false,
+          "score": 0.3333333333333333,
+          "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0.3333333333333333,
+              "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "768e79a6-09d7-4883-ade9-a90d20556312",
+        "latencyMs": 2408,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-0-vars-0",
+        "repeatIndex": 0,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"b7d35fe4-eef7-4413-a98d-5d07205e80e6\",\"mode\":\"baseline_v1\",\"status\":\"success\",\"answer\":\"在所选条件下未查询到任何数据。\\n系统识别到的筛选条件：market = US；order_date >= 2024-10-01；order_date < 2024-11-01；order_status = completed；refund_status = approved。\\n可选的市场：CN、US。\\n可选的订单状态：completed、cancelled、pending。\\n可选的退款状态：approved、rejected、pending。\\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。\",\"clarification\":null,\"chart_spec\":{\"type\":\"table\",\"x\":null,\"y\":[],\"columns\":[\"sku_id\",\"sku_name\",\"gmv_cny\",\"total_qty\",\"refund_qty\",\"refund_rate\"],\"rows\":[],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[],\"executed_sql\":\"WITH us_oct_orders AS (SELECT order_id FROM orders WHERE market = 'US' AND order_date >= '2024-10-01' AND order_date < '2024-11-01' AND order_status = 'completed'), sku_stats AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(oi.qty) AS total_qty, SUM(CASE WHEN r.refund_status = 'approved' THEN oi.qty ELSE 0 END) AS refund_qty FROM order_items AS oi JOIN us_oct_orders AS o ON o.order_id = oi.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' GROUP BY oi.sku_id, oi.sku_name) SELECT sku_id, sku_name, gmv_cny, total_qty, refund_qty, ROUND(1.0 * refund_qty / total_qty, 4) AS refund_rate FROM sku_stats WHERE total_qty > 0 AND 1.0 * refund_qty / total_qty > 0.15 ORDER BY gmv_cny DESC LIMIT 3\",\"retry_count\":0,\"rewritten_question\":\"10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？\",\"caveats\":[],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":2122,\"prompt_tokens\":864,\"completion_tokens\":333,\"estimated_cost_cny\":0.003138}}",
+          "latencyMs": 2408,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "1924",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:46 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "b7d35fe4-eef7-4413-a98d-5d07205e80e6",
+            "mode": "baseline_v1",
+            "status": "success",
+            "answer": "在所选条件下未查询到任何数据。\n系统识别到的筛选条件：market = US；order_date >= 2024-10-01；order_date < 2024-11-01；order_status = completed；refund_status = approved。\n可选的市场：CN、US。\n可选的订单状态：completed、cancelled、pending。\n可选的退款状态：approved、rejected、pending。\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "table",
+              "x": null,
+              "y": [],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv_cny",
+                "total_qty",
+                "refund_qty",
+                "refund_rate"
+              ],
+              "rows": [],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [],
+              "executed_sql": "WITH us_oct_orders AS (SELECT order_id FROM orders WHERE market = 'US' AND order_date >= '2024-10-01' AND order_date < '2024-11-01' AND order_status = 'completed'), sku_stats AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(oi.qty) AS total_qty, SUM(CASE WHEN r.refund_status = 'approved' THEN oi.qty ELSE 0 END) AS refund_qty FROM order_items AS oi JOIN us_oct_orders AS o ON o.order_id = oi.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' GROUP BY oi.sku_id, oi.sku_name) SELECT sku_id, sku_name, gmv_cny, total_qty, refund_qty, ROUND(1.0 * refund_qty / total_qty, 4) AS refund_rate FROM sku_stats WHERE total_qty > 0 AND 1.0 * refund_qty / total_qty > 0.15 ORDER BY gmv_cny DESC LIMIT 3",
+              "retry_count": 0,
+              "rewritten_question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+              "caveats": [],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 2122,
+              "prompt_tokens": 864,
+              "completion_tokens": 333,
+              "estimated_cost_cny": 0.003138
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 0.3333333333333333,
+        "success": false,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_0__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "baseline_v1",
+            "id": "H01",
+            "category": "holdout_paraphrase",
+            "expected_status": "success",
+            "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+            "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+          },
+          "options": {},
+          "description": "Row #1"
+        },
+        "testIdx": 0,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "baseline_v1",
+          "id": "H01",
+          "category": "holdout_paraphrase",
+          "expected_status": "success",
+          "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_0__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "1924",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:46 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0,
+        "error": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+        "gradingResult": {
+          "pass": false,
+          "score": 0.3333333333333333,
+          "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0.3333333333333333,
+              "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "c1a4e327-5731-48e6-bfa6-7104759ebf07",
+        "latencyMs": 2530,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-0-vars-0",
+        "repeatIndex": 1,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"e725e2c4-6e7e-449a-8762-a869ba816ba9\",\"mode\":\"baseline_v1\",\"status\":\"success\",\"answer\":\"在所选条件下未查询到任何数据。\\n系统识别到的筛选条件：market = US；order_date >= 2024-10-01；order_date < 2024-11-01；refund_status = approved。\\n可选的市场：CN、US。\\n可选的退款状态：approved、rejected、pending。\\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。\",\"clarification\":null,\"chart_spec\":{\"type\":\"table\",\"x\":null,\"y\":[],\"columns\":[\"sku_id\",\"sku_name\",\"gmv_cny\",\"refund_rate\"],\"rows\":[],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[],\"executed_sql\":\"WITH us_oct_orders AS (SELECT order_id FROM orders WHERE market = 'US' AND order_date >= '2024-10-01' AND order_date < '2024-11-01'), sku_stats AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(CASE WHEN r.refund_status = 'approved' THEN 1 ELSE 0 END) * 1.0 / COUNT(DISTINCT oi.order_item_id) AS refund_rate FROM order_items AS oi JOIN us_oct_orders AS uo ON oi.order_id = uo.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' GROUP BY oi.sku_id, oi.sku_name) SELECT sku_id, sku_name, gmv_cny, refund_rate FROM sku_stats WHERE refund_rate > 0.15 ORDER BY gmv_cny DESC LIMIT 3\",\"retry_count\":0,\"rewritten_question\":\"10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？\",\"caveats\":[],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":2165,\"prompt_tokens\":864,\"completion_tokens\":278,\"estimated_cost_cny\":0.002698}}",
+          "latencyMs": 2530,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "1694",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:46 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "e725e2c4-6e7e-449a-8762-a869ba816ba9",
+            "mode": "baseline_v1",
+            "status": "success",
+            "answer": "在所选条件下未查询到任何数据。\n系统识别到的筛选条件：market = US；order_date >= 2024-10-01；order_date < 2024-11-01；refund_status = approved。\n可选的市场：CN、US。\n可选的退款状态：approved、rejected、pending。\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "table",
+              "x": null,
+              "y": [],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv_cny",
+                "refund_rate"
+              ],
+              "rows": [],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [],
+              "executed_sql": "WITH us_oct_orders AS (SELECT order_id FROM orders WHERE market = 'US' AND order_date >= '2024-10-01' AND order_date < '2024-11-01'), sku_stats AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(CASE WHEN r.refund_status = 'approved' THEN 1 ELSE 0 END) * 1.0 / COUNT(DISTINCT oi.order_item_id) AS refund_rate FROM order_items AS oi JOIN us_oct_orders AS uo ON oi.order_id = uo.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' GROUP BY oi.sku_id, oi.sku_name) SELECT sku_id, sku_name, gmv_cny, refund_rate FROM sku_stats WHERE refund_rate > 0.15 ORDER BY gmv_cny DESC LIMIT 3",
+              "retry_count": 0,
+              "rewritten_question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+              "caveats": [],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 2165,
+              "prompt_tokens": 864,
+              "completion_tokens": 278,
+              "estimated_cost_cny": 0.002698
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 0.3333333333333333,
+        "success": false,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_0__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "baseline_v1",
+            "id": "H01",
+            "category": "holdout_paraphrase",
+            "expected_status": "success",
+            "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+            "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+          },
+          "options": {},
+          "description": "Row #1"
+        },
+        "testIdx": 1,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "baseline_v1",
+          "id": "H01",
+          "category": "holdout_paraphrase",
+          "expected_status": "success",
+          "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_0__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "1694",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:46 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0,
+        "error": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+        "gradingResult": {
+          "pass": false,
+          "score": 0.3333333333333333,
+          "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0.3333333333333333,
+              "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78；[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[values] S11 命中 0/3，缺失 SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08, SKU-BC-04:gmv=3141.78",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[labels] 缺少 SKU-BC-02, SKU-3C-05, SKU-BC-04",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "88a6f268-e620-4f60-8d16-efca0999c2e1",
+        "latencyMs": 2222,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-0-vars-0",
+        "repeatIndex": 2,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"49e316b6-5bb5-42e7-96cb-eb817ae5efea\",\"mode\":\"baseline_v1\",\"status\":\"success\",\"answer\":\"在所选条件下未查询到任何数据。\\n系统识别到的筛选条件：market = US；order_date >= 2024-10-01；order_date < 2024-11-01；order_status = completed；refund_status = approved。\\n可选的市场：CN、US。\\n可选的订单状态：completed、cancelled、pending。\\n可选的退款状态：approved、rejected、pending。\\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。\",\"clarification\":null,\"chart_spec\":{\"type\":\"table\",\"x\":null,\"y\":[],\"columns\":[\"sku_id\",\"sku_name\",\"gmv_cny\",\"total_qty\",\"refunded_qty\",\"refund_rate\"],\"rows\":[],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[],\"executed_sql\":\"WITH us_oct_orders AS (SELECT order_id FROM orders WHERE market = 'US' AND order_date >= '2024-10-01' AND order_date < '2024-11-01' AND order_status = 'completed'), sku_stats AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(oi.qty) AS total_qty, SUM(CASE WHEN NOT r.refund_id IS NULL AND r.refund_status = 'approved' THEN oi.qty ELSE 0 END) AS refunded_qty FROM order_items AS oi JOIN us_oct_orders AS o ON o.order_id = oi.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' GROUP BY oi.sku_id, oi.sku_name) SELECT sku_id, sku_name, gmv_cny, total_qty, refunded_qty, ROUND(1.0 * refunded_qty / total_qty, 4) AS refund_rate FROM sku_stats WHERE total_qty > 0 AND 1.0 * refunded_qty / total_qty > 0.15 ORDER BY gmv_cny DESC LIMIT 3\",\"retry_count\":0,\"rewritten_question\":\"10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？\",\"caveats\":[],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":1936,\"prompt_tokens\":864,\"completion_tokens\":345,\"estimated_cost_cny\":0.003234}}",
+          "latencyMs": 2222,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "1962",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:46 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "49e316b6-5bb5-42e7-96cb-eb817ae5efea",
+            "mode": "baseline_v1",
+            "status": "success",
+            "answer": "在所选条件下未查询到任何数据。\n系统识别到的筛选条件：market = US；order_date >= 2024-10-01；order_date < 2024-11-01；order_status = completed；refund_status = approved。\n可选的市场：CN、US。\n可选的订单状态：completed、cancelled、pending。\n可选的退款状态：approved、rejected、pending。\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "table",
+              "x": null,
+              "y": [],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv_cny",
+                "total_qty",
+                "refunded_qty",
+                "refund_rate"
+              ],
+              "rows": [],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [],
+              "executed_sql": "WITH us_oct_orders AS (SELECT order_id FROM orders WHERE market = 'US' AND order_date >= '2024-10-01' AND order_date < '2024-11-01' AND order_status = 'completed'), sku_stats AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(oi.qty) AS total_qty, SUM(CASE WHEN NOT r.refund_id IS NULL AND r.refund_status = 'approved' THEN oi.qty ELSE 0 END) AS refunded_qty FROM order_items AS oi JOIN us_oct_orders AS o ON o.order_id = oi.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' GROUP BY oi.sku_id, oi.sku_name) SELECT sku_id, sku_name, gmv_cny, total_qty, refunded_qty, ROUND(1.0 * refunded_qty / total_qty, 4) AS refund_rate FROM sku_stats WHERE total_qty > 0 AND 1.0 * refunded_qty / total_qty > 0.15 ORDER BY gmv_cny DESC LIMIT 3",
+              "retry_count": 0,
+              "rewritten_question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+              "caveats": [],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 1936,
+              "prompt_tokens": 864,
+              "completion_tokens": 345,
+              "estimated_cost_cny": 0.003234
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 0.3333333333333333,
+        "success": false,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_0__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "baseline_v1",
+            "id": "H01",
+            "category": "holdout_paraphrase",
+            "expected_status": "success",
+            "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+            "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+          },
+          "options": {},
+          "description": "Row #1"
+        },
+        "testIdx": 2,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "baseline_v1",
+          "id": "H01",
+          "category": "holdout_paraphrase",
+          "expected_status": "success",
+          "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_0__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "1962",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:46 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0,
+        "error": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+        "gradingResult": {
+          "pass": false,
+          "score": 0.5,
+          "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0.5,
+              "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[no_extra_labels] 无多余行"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[no_extra_labels] 无多余行",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "8877ab14-0697-4775-bef1-7f0dc83c32f8",
+        "latencyMs": 2639,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-1-vars-0",
+        "repeatIndex": 0,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"5c925b68-4ca1-4dd2-a2a1-1e0614dbde35\",\"mode\":\"baseline_v1\",\"status\":\"success\",\"answer\":\"在所选条件下未查询到任何数据。\\n系统识别到的筛选条件：refund_status = approved；market = US；order_status = completed；order_date >= 2024-10-01；order_date < 2024-11-01。\\n可选的退款状态：approved、rejected、pending。\\n可选的市场：CN、US。\\n可选的订单状态：completed、cancelled、pending。\\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。\",\"clarification\":null,\"chart_spec\":{\"type\":\"table\",\"x\":null,\"y\":[],\"columns\":[\"sku_id\",\"sku_name\",\"gmv_cny\",\"refund_cny\",\"refund_rate\"],\"rows\":[],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[],\"executed_sql\":\"SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) AS refund_cny, ROUND(SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) * 1.0 / SUM(oi.qty * oi.unit_price_cny - oi.discount_cny), 4) AS refund_rate FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' WHERE o.market = 'US' AND o.order_status = 'completed' AND o.order_date >= '2024-10-01' AND o.order_date < '2024-11-01' GROUP BY oi.sku_id, oi.sku_name HAVING refund_rate > 0.10 ORDER BY gmv_cny DESC LIMIT 20\",\"retry_count\":0,\"rewritten_question\":\"10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？\",\"caveats\":[],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":2277,\"prompt_tokens\":861,\"completion_tokens\":266,\"estimated_cost_cny\":0.002596}}",
+          "latencyMs": 2639,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "1820",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:46 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "5c925b68-4ca1-4dd2-a2a1-1e0614dbde35",
+            "mode": "baseline_v1",
+            "status": "success",
+            "answer": "在所选条件下未查询到任何数据。\n系统识别到的筛选条件：refund_status = approved；market = US；order_status = completed；order_date >= 2024-10-01；order_date < 2024-11-01。\n可选的退款状态：approved、rejected、pending。\n可选的市场：CN、US。\n可选的订单状态：completed、cancelled、pending。\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "table",
+              "x": null,
+              "y": [],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv_cny",
+                "refund_cny",
+                "refund_rate"
+              ],
+              "rows": [],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [],
+              "executed_sql": "SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) AS refund_cny, ROUND(SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) * 1.0 / SUM(oi.qty * oi.unit_price_cny - oi.discount_cny), 4) AS refund_rate FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' WHERE o.market = 'US' AND o.order_status = 'completed' AND o.order_date >= '2024-10-01' AND o.order_date < '2024-11-01' GROUP BY oi.sku_id, oi.sku_name HAVING refund_rate > 0.10 ORDER BY gmv_cny DESC LIMIT 20",
+              "retry_count": 0,
+              "rewritten_question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+              "caveats": [],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 2277,
+              "prompt_tokens": 861,
+              "completion_tokens": 266,
+              "estimated_cost_cny": 0.002596
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 0.5,
+        "success": false,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_0__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "baseline_v1",
+            "id": "H02",
+            "category": "holdout_contrast",
+            "expected_status": "success",
+            "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+            "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+          },
+          "options": {},
+          "description": "Row #2"
+        },
+        "testIdx": 3,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "baseline_v1",
+          "id": "H02",
+          "category": "holdout_contrast",
+          "expected_status": "success",
+          "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_0__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "1820",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:46 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0,
+        "error": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+        "gradingResult": {
+          "pass": false,
+          "score": 0.5,
+          "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0.5,
+              "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[no_extra_labels] 无多余行"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[no_extra_labels] 无多余行",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "f406bbf8-a06e-4422-baad-f5ad5df66fc1",
+        "latencyMs": 1418,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-1-vars-0",
+        "repeatIndex": 1,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"1e7d894c-cf9b-4e7c-ac15-e80fba00ddbe\",\"mode\":\"baseline_v1\",\"status\":\"success\",\"answer\":\"在所选条件下未查询到任何数据。\\n系统识别到的筛选条件：refund_status = approved；market = US；order_status = completed；order_date >= 2024-10-01；order_date < 2024-11-01。\\n可选的退款状态：approved、rejected、pending。\\n可选的市场：CN、US。\\n可选的订单状态：completed、cancelled、pending。\\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。\",\"clarification\":null,\"chart_spec\":{\"type\":\"table\",\"x\":null,\"y\":[],\"columns\":[\"sku_id\",\"sku_name\",\"gmv_cny\",\"refund_cny\",\"refund_rate\"],\"rows\":[],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[],\"executed_sql\":\"SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) AS refund_cny, ROUND(SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) * 1.0 / SUM(oi.qty * oi.unit_price_cny - oi.discount_cny), 4) AS refund_rate FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' WHERE o.market = 'US' AND o.order_status = 'completed' AND o.order_date >= '2024-10-01' AND o.order_date < '2024-11-01' GROUP BY oi.sku_id, oi.sku_name HAVING refund_rate > 0.10 ORDER BY gmv_cny DESC LIMIT 20\",\"retry_count\":0,\"rewritten_question\":\"10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？\",\"caveats\":[],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":1409,\"prompt_tokens\":861,\"completion_tokens\":266,\"estimated_cost_cny\":0.002596}}",
+          "latencyMs": 1418,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "1820",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:50 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "1e7d894c-cf9b-4e7c-ac15-e80fba00ddbe",
+            "mode": "baseline_v1",
+            "status": "success",
+            "answer": "在所选条件下未查询到任何数据。\n系统识别到的筛选条件：refund_status = approved；market = US；order_status = completed；order_date >= 2024-10-01；order_date < 2024-11-01。\n可选的退款状态：approved、rejected、pending。\n可选的市场：CN、US。\n可选的订单状态：completed、cancelled、pending。\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "table",
+              "x": null,
+              "y": [],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv_cny",
+                "refund_cny",
+                "refund_rate"
+              ],
+              "rows": [],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [],
+              "executed_sql": "SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) AS refund_cny, ROUND(SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) * 1.0 / SUM(oi.qty * oi.unit_price_cny - oi.discount_cny), 4) AS refund_rate FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' WHERE o.market = 'US' AND o.order_status = 'completed' AND o.order_date >= '2024-10-01' AND o.order_date < '2024-11-01' GROUP BY oi.sku_id, oi.sku_name HAVING refund_rate > 0.10 ORDER BY gmv_cny DESC LIMIT 20",
+              "retry_count": 0,
+              "rewritten_question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+              "caveats": [],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 1409,
+              "prompt_tokens": 861,
+              "completion_tokens": 266,
+              "estimated_cost_cny": 0.002596
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 0.5,
+        "success": false,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_0__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "baseline_v1",
+            "id": "H02",
+            "category": "holdout_contrast",
+            "expected_status": "success",
+            "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+            "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+          },
+          "options": {},
+          "description": "Row #2"
+        },
+        "testIdx": 4,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "baseline_v1",
+          "id": "H02",
+          "category": "holdout_contrast",
+          "expected_status": "success",
+          "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_0__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "1820",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:50 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0,
+        "error": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+        "gradingResult": {
+          "pass": false,
+          "score": 0.5,
+          "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": false,
+              "score": 0.5,
+              "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08；[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08"
+                },
+                {
+                  "pass": false,
+                  "score": 0,
+                  "reason": "[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[no_extra_labels] 无多余行"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[values] H02 命中 0/3，缺失 SKU-BC-06:gmv=10361.63, SKU-BC-02:gmv=8199.81, SKU-3C-05:gmv=6627.08",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": false,
+              "score": 0,
+              "reason": "[labels] 缺少 SKU-BC-06, SKU-BC-02, SKU-3C-05",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[no_extra_labels] 无多余行",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "3fbff52e-bf0c-4c3f-ad4e-3df2fc549244",
+        "latencyMs": 2063,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-1-vars-0",
+        "repeatIndex": 2,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"ab59e3e9-0d27-4ea3-bb45-ffdee3eb4810\",\"mode\":\"baseline_v1\",\"status\":\"success\",\"answer\":\"在所选条件下未查询到任何数据。\\n系统识别到的筛选条件：refund_status = approved；market = US；order_status = completed；order_date >= 2024-10-01；order_date < 2024-11-01。\\n可选的退款状态：approved、rejected、pending。\\n可选的市场：CN、US。\\n可选的订单状态：completed、cancelled、pending。\\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。\",\"clarification\":null,\"chart_spec\":{\"type\":\"table\",\"x\":null,\"y\":[],\"columns\":[\"sku_id\",\"sku_name\",\"gmv_cny\",\"refund_cny\",\"refund_rate\"],\"rows\":[],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[],\"executed_sql\":\"SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) AS refund_cny, ROUND(SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) * 1.0 / SUM(oi.qty * oi.unit_price_cny - oi.discount_cny), 4) AS refund_rate FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' WHERE o.market = 'US' AND o.order_status = 'completed' AND o.order_date >= '2024-10-01' AND o.order_date < '2024-11-01' GROUP BY oi.sku_id, oi.sku_name HAVING refund_rate > 0.10 ORDER BY gmv_cny DESC LIMIT 20\",\"retry_count\":0,\"rewritten_question\":\"10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？\",\"caveats\":[],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":1941,\"prompt_tokens\":861,\"completion_tokens\":266,\"estimated_cost_cny\":0.002596}}",
+          "latencyMs": 2063,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "1820",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:50 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "ab59e3e9-0d27-4ea3-bb45-ffdee3eb4810",
+            "mode": "baseline_v1",
+            "status": "success",
+            "answer": "在所选条件下未查询到任何数据。\n系统识别到的筛选条件：refund_status = approved；market = US；order_status = completed；order_date >= 2024-10-01；order_date < 2024-11-01。\n可选的退款状态：approved、rejected、pending。\n可选的市场：CN、US。\n可选的订单状态：completed、cancelled、pending。\n当前数据覆盖范围：2026-05-01 至 2026-10-31。请调整筛选条件后重试。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "table",
+              "x": null,
+              "y": [],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv_cny",
+                "refund_cny",
+                "refund_rate"
+              ],
+              "rows": [],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [],
+              "executed_sql": "SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv_cny, SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) AS refund_cny, ROUND(SUM(CASE WHEN r.refund_status = 'approved' THEN r.refund_amount_cny ELSE 0 END) * 1.0 / SUM(oi.qty * oi.unit_price_cny - oi.discount_cny), 4) AS refund_rate FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id LEFT JOIN refunds AS r ON r.order_item_id = oi.order_item_id AND r.refund_status = 'approved' WHERE o.market = 'US' AND o.order_status = 'completed' AND o.order_date >= '2024-10-01' AND o.order_date < '2024-11-01' GROUP BY oi.sku_id, oi.sku_name HAVING refund_rate > 0.10 ORDER BY gmv_cny DESC LIMIT 20",
+              "retry_count": 0,
+              "rewritten_question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+              "caveats": [],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 1941,
+              "prompt_tokens": 861,
+              "completion_tokens": 266,
+              "estimated_cost_cny": 0.002596
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 0.5,
+        "success": false,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_0__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "baseline_v1",
+            "id": "H02",
+            "category": "holdout_contrast",
+            "expected_status": "success",
+            "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+            "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+          },
+          "options": {},
+          "description": "Row #2"
+        },
+        "testIdx": 5,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "baseline_v1",
+          "id": "H02",
+          "category": "holdout_contrast",
+          "expected_status": "success",
+          "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_0__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "1820",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:50 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 1
+      },
+      {
+        "cost": 0,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success；[values] S11 命中 3/3；[labels] 标签齐全",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[values] S11 命中 3/3"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[labels] 标签齐全"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[values] S11 命中 3/3",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[labels] 标签齐全",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "3758cca1-99ab-429e-8a70-c309d8e3470e",
+        "latencyMs": 4136,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-2-vars-0",
+        "repeatIndex": 0,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"ea565af4-f18f-4c82-831b-4c47345d18bd\",\"mode\":\"semantic_v2\",\"status\":\"success\",\"answer\":\"2026年10月美国市场中，退款率超过15%的SKU按GMV取前三名，依次为精华液、移动电源和防晒霜。其中精华液GMV为8199.81元、退款率32.21%；移动电源GMV为6627.08元、退款率24.06%；防晒霜GMV为3141.78元、退款率17.88%。本次结果未被截断。\\n\\n口径说明：GMV基于order_items明细聚合，并剔除cancelled和pending订单；有效退款额按订单下单时间(o.order_date)归属计算订单净表现。\",\"clarification\":null,\"chart_spec\":{\"type\":\"bar\",\"x\":\"sku_id\",\"y\":[\"gmv\",\"approved_refund\",\"refund_rate\"],\"columns\":[\"sku_id\",\"sku_name\",\"gmv\",\"approved_refund\",\"refund_rate\"],\"rows\":[[\"SKU-BC-02\",\"精华液\",8199.81,2641.46,0.32213673243648333],[\"SKU-3C-05\",\"移动电源\",6627.08,1594.61,0.24062030336135976],[\"SKU-BC-04\",\"防晒霜\",3141.7799999999997,561.71,0.17878718433499483]],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[\"refund_rate\",\"gmv\"],\"executed_sql\":\"WITH gmv_sku AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.order_status = 'completed' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), refund_sku AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id JOIN refunds AS r ON r.order_item_id = oi.order_item_id WHERE r.refund_status = 'approved' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id), sku_rate AS (SELECT g.sku_id, g.sku_name, g.gmv, COALESCE(rf.approved_refund, 0) AS approved_refund, COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) AS refund_rate FROM gmv_sku AS g LEFT JOIN refund_sku AS rf ON rf.sku_id = g.sku_id) SELECT sku_id, sku_name, gmv, approved_refund, refund_rate FROM sku_rate WHERE refund_rate > 0.15 ORDER BY gmv DESC LIMIT 3\",\"retry_count\":0,\"rewritten_question\":\"10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？\",\"caveats\":[\"GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。\",\"有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。\"],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":4016,\"prompt_tokens\":3507,\"completion_tokens\":612,\"estimated_cost_cny\":0.008398}}",
+          "latencyMs": 4136,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "2710",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:50 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "ea565af4-f18f-4c82-831b-4c47345d18bd",
+            "mode": "semantic_v2",
+            "status": "success",
+            "answer": "2026年10月美国市场中，退款率超过15%的SKU按GMV取前三名，依次为精华液、移动电源和防晒霜。其中精华液GMV为8199.81元、退款率32.21%；移动电源GMV为6627.08元、退款率24.06%；防晒霜GMV为3141.78元、退款率17.88%。本次结果未被截断。\n\n口径说明：GMV基于order_items明细聚合，并剔除cancelled和pending订单；有效退款额按订单下单时间(o.order_date)归属计算订单净表现。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "bar",
+              "x": "sku_id",
+              "y": [
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "rows": [
+                [
+                  "SKU-BC-02",
+                  "精华液",
+                  8199.81,
+                  2641.46,
+                  0.32213673243648333
+                ],
+                [
+                  "SKU-3C-05",
+                  "移动电源",
+                  6627.08,
+                  1594.61,
+                  0.24062030336135976
+                ],
+                [
+                  "SKU-BC-04",
+                  "防晒霜",
+                  3141.7799999999997,
+                  561.71,
+                  0.17878718433499483
+                ]
+              ],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [
+                "refund_rate",
+                "gmv"
+              ],
+              "executed_sql": "WITH gmv_sku AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.order_status = 'completed' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), refund_sku AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id JOIN refunds AS r ON r.order_item_id = oi.order_item_id WHERE r.refund_status = 'approved' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id), sku_rate AS (SELECT g.sku_id, g.sku_name, g.gmv, COALESCE(rf.approved_refund, 0) AS approved_refund, COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) AS refund_rate FROM gmv_sku AS g LEFT JOIN refund_sku AS rf ON rf.sku_id = g.sku_id) SELECT sku_id, sku_name, gmv, approved_refund, refund_rate FROM sku_rate WHERE refund_rate > 0.15 ORDER BY gmv DESC LIMIT 3",
+              "retry_count": 0,
+              "rewritten_question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+              "caveats": [
+                "GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。",
+                "有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。"
+              ],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 4016,
+              "prompt_tokens": 3507,
+              "completion_tokens": 612,
+              "estimated_cost_cny": 0.008398
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_1__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "semantic_v2",
+            "id": "H01",
+            "category": "holdout_paraphrase",
+            "expected_status": "success",
+            "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+            "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+          },
+          "options": {},
+          "description": "Row #1"
+        },
+        "testIdx": 6,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "semantic_v2",
+          "id": "H01",
+          "category": "holdout_paraphrase",
+          "expected_status": "success",
+          "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_1__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "2710",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:50 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      },
+      {
+        "cost": 0,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success；[values] S11 命中 3/3；[labels] 标签齐全",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[values] S11 命中 3/3"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[labels] 标签齐全"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[values] S11 命中 3/3",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[labels] 标签齐全",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "47acc927-37ba-4628-a2d8-ff67d4a80f59",
+        "latencyMs": 4924,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-2-vars-0",
+        "repeatIndex": 1,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"bebf8ea9-43a8-45aa-9a47-779a057aed9f\",\"mode\":\"semantic_v2\",\"status\":\"success\",\"answer\":\"2026年10月US市场中，退款率超过15%的SKU按GMV取前三为：精华液（SKU-BC-02）、移动电源（SKU-3C-05）、防晒霜（SKU-BC-04）。其中精华液GMV 8199.81元、退款额2641.46元、退款率32.21%；移动电源GMV 6627.08元、退款额1594.61元、退款率24.06%；防晒霜GMV 3141.78元、退款额561.71元、退款率17.88%。三者中精华液GMV最高且退款率也最高，建议优先排查其退款原因。\\n\\n口径说明：GMV按剔除cancelled和pending订单后的order_items明细聚合；有效退款额按订单下单时间（o.order_date）归属计算订单净表现。\",\"clarification\":null,\"chart_spec\":{\"type\":\"bar\",\"x\":\"sku_id\",\"y\":[\"gmv\",\"approved_refund\",\"refund_rate\"],\"columns\":[\"sku_id\",\"sku_name\",\"gmv\",\"approved_refund\",\"refund_rate\"],\"rows\":[[\"SKU-BC-02\",\"精华液\",8199.81,2641.46,0.32213673243648333],[\"SKU-3C-05\",\"移动电源\",6627.08,1594.61,0.24062030336135976],[\"SKU-BC-04\",\"防晒霜\",3141.7799999999997,561.71,0.17878718433499483]],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[\"refund_rate\",\"gmv\"],\"executed_sql\":\"WITH sku_gmv AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.order_status = 'completed' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), sku_refund AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id JOIN refunds AS r ON r.order_item_id = oi.order_item_id WHERE o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' AND r.refund_status = 'approved' GROUP BY oi.sku_id) SELECT g.sku_id, g.sku_name, g.gmv, COALESCE(rf.approved_refund, 0) AS approved_refund, COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) AS refund_rate FROM sku_gmv AS g LEFT JOIN sku_refund AS rf ON rf.sku_id = g.sku_id WHERE COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) > 0.15 ORDER BY g.gmv DESC LIMIT 3\",\"retry_count\":0,\"rewritten_question\":\"10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？\",\"caveats\":[\"GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。\",\"有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。\"],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":4914,\"prompt_tokens\":3509,\"completion_tokens\":721,\"estimated_cost_cny\":0.009274}}",
+          "latencyMs": 4924,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "2821",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:50 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "bebf8ea9-43a8-45aa-9a47-779a057aed9f",
+            "mode": "semantic_v2",
+            "status": "success",
+            "answer": "2026年10月US市场中，退款率超过15%的SKU按GMV取前三为：精华液（SKU-BC-02）、移动电源（SKU-3C-05）、防晒霜（SKU-BC-04）。其中精华液GMV 8199.81元、退款额2641.46元、退款率32.21%；移动电源GMV 6627.08元、退款额1594.61元、退款率24.06%；防晒霜GMV 3141.78元、退款额561.71元、退款率17.88%。三者中精华液GMV最高且退款率也最高，建议优先排查其退款原因。\n\n口径说明：GMV按剔除cancelled和pending订单后的order_items明细聚合；有效退款额按订单下单时间（o.order_date）归属计算订单净表现。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "bar",
+              "x": "sku_id",
+              "y": [
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "rows": [
+                [
+                  "SKU-BC-02",
+                  "精华液",
+                  8199.81,
+                  2641.46,
+                  0.32213673243648333
+                ],
+                [
+                  "SKU-3C-05",
+                  "移动电源",
+                  6627.08,
+                  1594.61,
+                  0.24062030336135976
+                ],
+                [
+                  "SKU-BC-04",
+                  "防晒霜",
+                  3141.7799999999997,
+                  561.71,
+                  0.17878718433499483
+                ]
+              ],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [
+                "refund_rate",
+                "gmv"
+              ],
+              "executed_sql": "WITH sku_gmv AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.order_status = 'completed' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), sku_refund AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id JOIN refunds AS r ON r.order_item_id = oi.order_item_id WHERE o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' AND r.refund_status = 'approved' GROUP BY oi.sku_id) SELECT g.sku_id, g.sku_name, g.gmv, COALESCE(rf.approved_refund, 0) AS approved_refund, COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) AS refund_rate FROM sku_gmv AS g LEFT JOIN sku_refund AS rf ON rf.sku_id = g.sku_id WHERE COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) > 0.15 ORDER BY g.gmv DESC LIMIT 3",
+              "retry_count": 0,
+              "rewritten_question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+              "caveats": [
+                "GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。",
+                "有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。"
+              ],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 4914,
+              "prompt_tokens": 3509,
+              "completion_tokens": 721,
+              "estimated_cost_cny": 0.009274
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_1__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "semantic_v2",
+            "id": "H01",
+            "category": "holdout_paraphrase",
+            "expected_status": "success",
+            "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+            "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+          },
+          "options": {},
+          "description": "Row #1"
+        },
+        "testIdx": 7,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "semantic_v2",
+          "id": "H01",
+          "category": "holdout_paraphrase",
+          "expected_status": "success",
+          "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_1__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "2821",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:50 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      },
+      {
+        "cost": 0,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success；[values] S11 命中 3/3；[labels] 标签齐全",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[values] S11 命中 3/3"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[labels] 标签齐全"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[values] S11 命中 3/3",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[labels] 标签齐全",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "c75308d0-b8b5-4540-8a04-77a8b844c284",
+        "latencyMs": 4213,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-2-vars-0",
+        "repeatIndex": 2,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"b6e89190-61c6-4bd6-8afd-d87767d2fc2d\",\"mode\":\"semantic_v2\",\"status\":\"success\",\"answer\":\"2026 年 10 月 US 市场中，退款率超过 15% 的 SKU 按 GMV 取前三名，依次是精华液、移动电源和防晒霜。精华液 GMV 为 8199.81 元，有效退款额 2641.46 元，退款率 32.21%；移动电源 GMV 为 6627.08 元，有效退款额 1594.61 元，退款率 24.06%；防晒霜 GMV 为 3141.78 元，有效退款额 561.71 元，退款率 17.88%。本次结果完整，未发生截断。\\n\\n口径说明：GMV 已剔除 cancelled 和 pending 订单，并基于 order_items 明细聚合；有效退款额按订单下单时间（o.order_date）归属计算订单净表现。\",\"clarification\":null,\"chart_spec\":{\"type\":\"bar\",\"x\":\"sku_id\",\"y\":[\"gmv\",\"approved_refund\",\"refund_rate\"],\"columns\":[\"sku_id\",\"sku_name\",\"gmv\",\"approved_refund\",\"refund_rate\"],\"rows\":[[\"SKU-BC-02\",\"精华液\",8199.81,2641.46,0.32213673243648333],[\"SKU-3C-05\",\"移动电源\",6627.08,1594.61,0.24062030336135976],[\"SKU-BC-04\",\"防晒霜\",3141.7799999999997,561.71,0.17878718433499483]],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[\"refund_rate\",\"gmv\"],\"executed_sql\":\"WITH gmv_sku AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.order_status = 'completed' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), refund_sku AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id JOIN refunds AS r ON r.order_item_id = oi.order_item_id WHERE o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' AND r.refund_status = 'approved' GROUP BY oi.sku_id) SELECT g.sku_id, g.sku_name, g.gmv, COALESCE(rf.approved_refund, 0) AS approved_refund, COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) AS refund_rate FROM gmv_sku AS g LEFT JOIN refund_sku AS rf ON rf.sku_id = g.sku_id WHERE COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) > 0.15 ORDER BY g.gmv DESC LIMIT 3\",\"retry_count\":0,\"rewritten_question\":\"10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？\",\"caveats\":[\"GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。\",\"有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。\"],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":4202,\"prompt_tokens\":3507,\"completion_tokens\":718,\"estimated_cost_cny\":0.00749}}",
+          "latencyMs": 4213,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "2799",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:51 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "b6e89190-61c6-4bd6-8afd-d87767d2fc2d",
+            "mode": "semantic_v2",
+            "status": "success",
+            "answer": "2026 年 10 月 US 市场中，退款率超过 15% 的 SKU 按 GMV 取前三名，依次是精华液、移动电源和防晒霜。精华液 GMV 为 8199.81 元，有效退款额 2641.46 元，退款率 32.21%；移动电源 GMV 为 6627.08 元，有效退款额 1594.61 元，退款率 24.06%；防晒霜 GMV 为 3141.78 元，有效退款额 561.71 元，退款率 17.88%。本次结果完整，未发生截断。\n\n口径说明：GMV 已剔除 cancelled 和 pending 订单，并基于 order_items 明细聚合；有效退款额按订单下单时间（o.order_date）归属计算订单净表现。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "bar",
+              "x": "sku_id",
+              "y": [
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "rows": [
+                [
+                  "SKU-BC-02",
+                  "精华液",
+                  8199.81,
+                  2641.46,
+                  0.32213673243648333
+                ],
+                [
+                  "SKU-3C-05",
+                  "移动电源",
+                  6627.08,
+                  1594.61,
+                  0.24062030336135976
+                ],
+                [
+                  "SKU-BC-04",
+                  "防晒霜",
+                  3141.7799999999997,
+                  561.71,
+                  0.17878718433499483
+                ]
+              ],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [
+                "refund_rate",
+                "gmv"
+              ],
+              "executed_sql": "WITH gmv_sku AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.order_status = 'completed' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), refund_sku AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id JOIN refunds AS r ON r.order_item_id = oi.order_item_id WHERE o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' AND r.refund_status = 'approved' GROUP BY oi.sku_id) SELECT g.sku_id, g.sku_name, g.gmv, COALESCE(rf.approved_refund, 0) AS approved_refund, COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) AS refund_rate FROM gmv_sku AS g LEFT JOIN refund_sku AS rf ON rf.sku_id = g.sku_id WHERE COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) > 0.15 ORDER BY g.gmv DESC LIMIT 3",
+              "retry_count": 0,
+              "rewritten_question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+              "caveats": [
+                "GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。",
+                "有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。"
+              ],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 4202,
+              "prompt_tokens": 3507,
+              "completion_tokens": 718,
+              "estimated_cost_cny": 0.00749
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_1__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "semantic_v2",
+            "id": "H01",
+            "category": "holdout_paraphrase",
+            "expected_status": "success",
+            "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+            "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+          },
+          "options": {},
+          "description": "Row #1"
+        },
+        "testIdx": 8,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "semantic_v2",
+          "id": "H01",
+          "category": "holdout_paraphrase",
+          "expected_status": "success",
+          "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+          "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_1__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "2799",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:51 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      },
+      {
+        "cost": 0,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success；[values] H02 命中 3/3；[labels] 标签齐全；[no_extra_labels] 无多余行",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[values] H02 命中 3/3"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[labels] 标签齐全"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[no_extra_labels] 无多余行"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[values] H02 命中 3/3",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[labels] 标签齐全",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[no_extra_labels] 无多余行",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "9335bae1-b881-421f-8d94-5eacfbedd458",
+        "latencyMs": 5951,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-3-vars-0",
+        "repeatIndex": 0,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"5a60e656-9e81-4589-98b3-afadf8a23235\",\"mode\":\"semantic_v2\",\"status\":\"success\",\"answer\":\"10 月美国市场 GMV 前 20 的 SKU 中，有 20 个退款率高于 10%，即全部上榜 SKU 均超过阈值。退款率最高的是 SKU-BC-09 洗发水，GMV 7643.52 元、有效退款额 10508950.52 元、退款率 1374.88%；其次是 SKU-3C-05 移动电源（GMV 6627.08 元，退款率 666.02%）和 SKU-BC-03 洁面乳（GMV 12151.98 元，退款率 620.31%）。需注意多数 SKU 的退款额远高于其 GMV，退款率普遍在数百倍量级，建议核查退款归属口径与数据匹配是否存在异常。\\n\\n口径说明：GMV 已剔除 cancelled 和 pending 订单，基于 order_items 明细聚合；有效退款额按订单下单时间（o.order_date）归属计算订单净表现。\",\"clarification\":null,\"chart_spec\":{\"type\":\"bar\",\"x\":\"sku_id\",\"y\":[\"gmv\",\"approved_refund\",\"refund_rate\"],\"columns\":[\"sku_id\",\"sku_name\",\"gmv\",\"approved_refund\",\"refund_rate\"],\"rows\":[[\"SKU-BC-09\",\"洗发水\",7643.52,10508950.52,1374.8836295319434],[\"SKU-3C-05\",\"移动电源\",6627.08,4413770.6,666.0204192495034],[\"SKU-BC-03\",\"洁面乳\",12151.98,7538047.56,620.3143487727925],[\"SKU-HA-02\",\"电热水壶\",11480.62,6269977.7,546.1358097384984],[\"SKU-BC-05\",\"卸妆油\",11719.2,6082472.78,519.017746945184],[\"SKU-BC-06\",\"口红\",10361.63,5337193.12,515.0920386078253],[\"SKU-BC-02\",\"精华液\",8199.81,3998966.8,487.69017818705555],[\"SKU-BC-07\",\"面膜套装\",8828.61,4136163.66,468.4954551169437],[\"SKU-BC-10\",\"香水小样\",10692.99,4518738.1,422.5888268856512],[\"SKU-HA-05\",\"手持挂烫机\",10980.22,4623233.68,421.05109733684753],[\"SKU-HA-09\",\"电动牙刷\",7513.21,2862659.78,381.0168729477813],[\"SKU-BC-01\",\"保湿面霜\",12554.75,4370041.66,348.07874788426693],[\"SKU-HA-08\",\"咖啡机\",23305.05,6441520.62,276.40020596394345],[\"SKU-HA-06\",\"无线吸尘器\",12006.57,3131501.5,260.81566175852055],[\"SKU-HA-04\",\"电饭煲\",31921.22,7979681.4,249.98046440580904],[\"SKU-HA-01\",\"空气炸锅\",22858.65,5618818.32,245.8070935947661],[\"SKU-HA-03\",\"破壁料理机\",34151.15,6676023.22,195.48458016787134],[\"SKU-HM-01\",\"收纳箱\",7722.38,1334659.16,172.83002908429782],[\"SKU-HA-10\",\"吹风机\",34787.77,5164865.9799999995,148.46786614951174],[\"SKU-HA-07\",\"加湿器\",9591.14,1293393.92,134.8529914066524]],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[\"refund_rate\",\"gmv\"],\"executed_sql\":\"WITH us_gmv AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.market = 'US' AND o.order_status = 'completed' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), top20 AS (SELECT sku_id, sku_name, gmv FROM us_gmv ORDER BY gmv DESC LIMIT 20), refund_agg AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM refunds AS r JOIN order_items AS oi ON oi.order_item_id = r.order_item_id JOIN orders AS o ON o.order_id = o.order_id WHERE r.refund_status = 'approved' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id) SELECT t.sku_id, t.sku_name, t.gmv, COALESCE(ra.approved_refund, 0) AS approved_refund, (COALESCE(ra.approved_refund, 0) * 1.0) / NULLIF(t.gmv, 0) AS refund_rate FROM top20 AS t LEFT JOIN refund_agg AS ra ON ra.sku_id = t.sku_id WHERE (COALESCE(ra.approved_refund, 0) * 1.0) / NULLIF(t.gmv, 0) > 0.10 ORDER BY refund_rate DESC LIMIT 100\",\"retry_count\":0,\"rewritten_question\":\"10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？\",\"caveats\":[\"GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。\",\"有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。\"],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":5946,\"prompt_tokens\":4117,\"completion_tokens\":723,\"estimated_cost_cny\":0.009502}}",
+          "latencyMs": 5951,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "4100",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:52 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "5a60e656-9e81-4589-98b3-afadf8a23235",
+            "mode": "semantic_v2",
+            "status": "success",
+            "answer": "10 月美国市场 GMV 前 20 的 SKU 中，有 20 个退款率高于 10%，即全部上榜 SKU 均超过阈值。退款率最高的是 SKU-BC-09 洗发水，GMV 7643.52 元、有效退款额 10508950.52 元、退款率 1374.88%；其次是 SKU-3C-05 移动电源（GMV 6627.08 元，退款率 666.02%）和 SKU-BC-03 洁面乳（GMV 12151.98 元，退款率 620.31%）。需注意多数 SKU 的退款额远高于其 GMV，退款率普遍在数百倍量级，建议核查退款归属口径与数据匹配是否存在异常。\n\n口径说明：GMV 已剔除 cancelled 和 pending 订单，基于 order_items 明细聚合；有效退款额按订单下单时间（o.order_date）归属计算订单净表现。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "bar",
+              "x": "sku_id",
+              "y": [
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "rows": [
+                [
+                  "SKU-BC-09",
+                  "洗发水",
+                  7643.52,
+                  10508950.52,
+                  1374.8836295319434
+                ],
+                [
+                  "SKU-3C-05",
+                  "移动电源",
+                  6627.08,
+                  4413770.6,
+                  666.0204192495034
+                ],
+                [
+                  "SKU-BC-03",
+                  "洁面乳",
+                  12151.98,
+                  7538047.56,
+                  620.3143487727925
+                ],
+                [
+                  "SKU-HA-02",
+                  "电热水壶",
+                  11480.62,
+                  6269977.7,
+                  546.1358097384984
+                ],
+                [
+                  "SKU-BC-05",
+                  "卸妆油",
+                  11719.2,
+                  6082472.78,
+                  519.017746945184
+                ],
+                [
+                  "SKU-BC-06",
+                  "口红",
+                  10361.63,
+                  5337193.12,
+                  515.0920386078253
+                ],
+                [
+                  "SKU-BC-02",
+                  "精华液",
+                  8199.81,
+                  3998966.8,
+                  487.69017818705555
+                ],
+                [
+                  "SKU-BC-07",
+                  "面膜套装",
+                  8828.61,
+                  4136163.66,
+                  468.4954551169437
+                ],
+                [
+                  "SKU-BC-10",
+                  "香水小样",
+                  10692.99,
+                  4518738.1,
+                  422.5888268856512
+                ],
+                [
+                  "SKU-HA-05",
+                  "手持挂烫机",
+                  10980.22,
+                  4623233.68,
+                  421.05109733684753
+                ],
+                [
+                  "SKU-HA-09",
+                  "电动牙刷",
+                  7513.21,
+                  2862659.78,
+                  381.0168729477813
+                ],
+                [
+                  "SKU-BC-01",
+                  "保湿面霜",
+                  12554.75,
+                  4370041.66,
+                  348.07874788426693
+                ],
+                [
+                  "SKU-HA-08",
+                  "咖啡机",
+                  23305.05,
+                  6441520.62,
+                  276.40020596394345
+                ],
+                [
+                  "SKU-HA-06",
+                  "无线吸尘器",
+                  12006.57,
+                  3131501.5,
+                  260.81566175852055
+                ],
+                [
+                  "SKU-HA-04",
+                  "电饭煲",
+                  31921.22,
+                  7979681.4,
+                  249.98046440580904
+                ],
+                [
+                  "SKU-HA-01",
+                  "空气炸锅",
+                  22858.65,
+                  5618818.32,
+                  245.8070935947661
+                ],
+                [
+                  "SKU-HA-03",
+                  "破壁料理机",
+                  34151.15,
+                  6676023.22,
+                  195.48458016787134
+                ],
+                [
+                  "SKU-HM-01",
+                  "收纳箱",
+                  7722.38,
+                  1334659.16,
+                  172.83002908429782
+                ],
+                [
+                  "SKU-HA-10",
+                  "吹风机",
+                  34787.77,
+                  5164865.9799999995,
+                  148.46786614951174
+                ],
+                [
+                  "SKU-HA-07",
+                  "加湿器",
+                  9591.14,
+                  1293393.92,
+                  134.8529914066524
+                ]
+              ],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [
+                "refund_rate",
+                "gmv"
+              ],
+              "executed_sql": "WITH us_gmv AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.market = 'US' AND o.order_status = 'completed' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), top20 AS (SELECT sku_id, sku_name, gmv FROM us_gmv ORDER BY gmv DESC LIMIT 20), refund_agg AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM refunds AS r JOIN order_items AS oi ON oi.order_item_id = r.order_item_id JOIN orders AS o ON o.order_id = o.order_id WHERE r.refund_status = 'approved' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id) SELECT t.sku_id, t.sku_name, t.gmv, COALESCE(ra.approved_refund, 0) AS approved_refund, (COALESCE(ra.approved_refund, 0) * 1.0) / NULLIF(t.gmv, 0) AS refund_rate FROM top20 AS t LEFT JOIN refund_agg AS ra ON ra.sku_id = t.sku_id WHERE (COALESCE(ra.approved_refund, 0) * 1.0) / NULLIF(t.gmv, 0) > 0.10 ORDER BY refund_rate DESC LIMIT 100",
+              "retry_count": 0,
+              "rewritten_question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+              "caveats": [
+                "GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。",
+                "有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。"
+              ],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 5946,
+              "prompt_tokens": 4117,
+              "completion_tokens": 723,
+              "estimated_cost_cny": 0.009502
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_1__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "semantic_v2",
+            "id": "H02",
+            "category": "holdout_contrast",
+            "expected_status": "success",
+            "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+            "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+          },
+          "options": {},
+          "description": "Row #2"
+        },
+        "testIdx": 9,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "semantic_v2",
+          "id": "H02",
+          "category": "holdout_contrast",
+          "expected_status": "success",
+          "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_1__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "4100",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:52 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      },
+      {
+        "cost": 0,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success；[values] H02 命中 3/3；[labels] 标签齐全；[no_extra_labels] 无多余行",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[values] H02 命中 3/3"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[labels] 标签齐全"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[no_extra_labels] 无多余行"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[values] H02 命中 3/3",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[labels] 标签齐全",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[no_extra_labels] 无多余行",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "002e8379-843f-4845-9915-e46d9408fe91",
+        "latencyMs": 5081,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-3-vars-0",
+        "repeatIndex": 1,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"47da606d-a106-4fda-97d0-6e90dfb5e8e6\",\"mode\":\"semantic_v2\",\"status\":\"success\",\"answer\":\"2026年10月美国市场GMV排名前20的SKU中，退款率高于10%的有3个：精华液退款率最高，达32.21%；其次是移动电源24.06%，口红12.46%。三者GMV分别为8199.81元、6627.08元、10361.63元，对应有效退款额分别为2641.46元、1594.61元、1291.35元。结果未截断，为完整名单。\\n\\n口径说明：GMV已剔除cancelled和pending订单，基于order_items明细聚合；有效退款额按订单下单时间(o.order_date)归属计算订单净表现。\",\"clarification\":null,\"chart_spec\":{\"type\":\"bar\",\"x\":\"sku_id\",\"y\":[\"gmv\",\"approved_refund\",\"refund_rate\"],\"columns\":[\"sku_id\",\"sku_name\",\"gmv\",\"approved_refund\",\"refund_rate\"],\"rows\":[[\"SKU-BC-02\",\"精华液\",8199.81,2641.46,0.32213673243648333],[\"SKU-3C-05\",\"移动电源\",6627.08,1594.61,0.24062030336135976],[\"SKU-BC-06\",\"口红\",10361.63,1291.35,0.12462807492643532]],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[\"refund_rate\",\"gmv\"],\"executed_sql\":\"WITH us_gmv AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.order_status = 'completed' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), top20 AS (SELECT sku_id, sku_name, gmv FROM us_gmv ORDER BY gmv DESC LIMIT 20), refund_agg AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM refunds AS r JOIN order_items AS oi ON oi.order_item_id = r.order_item_id JOIN orders AS o ON o.order_id = r.order_id WHERE r.refund_status = 'approved' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id) SELECT t.sku_id, t.sku_name, t.gmv, COALESCE(ra.approved_refund, 0) AS approved_refund, (COALESCE(ra.approved_refund, 0) * 1.0) / NULLIF(t.gmv, 0) AS refund_rate FROM top20 AS t LEFT JOIN refund_agg AS ra ON ra.sku_id = t.sku_id WHERE (COALESCE(ra.approved_refund, 0) * 1.0) / NULLIF(t.gmv, 0) > 0.10 ORDER BY refund_rate DESC LIMIT 100\",\"retry_count\":0,\"rewritten_question\":\"10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？\",\"caveats\":[\"GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。\",\"有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。\"],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":5073,\"prompt_tokens\":3522,\"completion_tokens\":645,\"estimated_cost_cny\":0.00719}}",
+          "latencyMs": 5081,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "2758",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:54 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "47da606d-a106-4fda-97d0-6e90dfb5e8e6",
+            "mode": "semantic_v2",
+            "status": "success",
+            "answer": "2026年10月美国市场GMV排名前20的SKU中，退款率高于10%的有3个：精华液退款率最高，达32.21%；其次是移动电源24.06%，口红12.46%。三者GMV分别为8199.81元、6627.08元、10361.63元，对应有效退款额分别为2641.46元、1594.61元、1291.35元。结果未截断，为完整名单。\n\n口径说明：GMV已剔除cancelled和pending订单，基于order_items明细聚合；有效退款额按订单下单时间(o.order_date)归属计算订单净表现。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "bar",
+              "x": "sku_id",
+              "y": [
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv",
+                "approved_refund",
+                "refund_rate"
+              ],
+              "rows": [
+                [
+                  "SKU-BC-02",
+                  "精华液",
+                  8199.81,
+                  2641.46,
+                  0.32213673243648333
+                ],
+                [
+                  "SKU-3C-05",
+                  "移动电源",
+                  6627.08,
+                  1594.61,
+                  0.24062030336135976
+                ],
+                [
+                  "SKU-BC-06",
+                  "口红",
+                  10361.63,
+                  1291.35,
+                  0.12462807492643532
+                ]
+              ],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [
+                "refund_rate",
+                "gmv"
+              ],
+              "executed_sql": "WITH us_gmv AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.order_status = 'completed' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), top20 AS (SELECT sku_id, sku_name, gmv FROM us_gmv ORDER BY gmv DESC LIMIT 20), refund_agg AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM refunds AS r JOIN order_items AS oi ON oi.order_item_id = r.order_item_id JOIN orders AS o ON o.order_id = r.order_id WHERE r.refund_status = 'approved' AND o.market = 'US' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id) SELECT t.sku_id, t.sku_name, t.gmv, COALESCE(ra.approved_refund, 0) AS approved_refund, (COALESCE(ra.approved_refund, 0) * 1.0) / NULLIF(t.gmv, 0) AS refund_rate FROM top20 AS t LEFT JOIN refund_agg AS ra ON ra.sku_id = t.sku_id WHERE (COALESCE(ra.approved_refund, 0) * 1.0) / NULLIF(t.gmv, 0) > 0.10 ORDER BY refund_rate DESC LIMIT 100",
+              "retry_count": 0,
+              "rewritten_question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+              "caveats": [
+                "GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。",
+                "有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。"
+              ],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 5073,
+              "prompt_tokens": 3522,
+              "completion_tokens": 645,
+              "estimated_cost_cny": 0.00719
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_1__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "semantic_v2",
+            "id": "H02",
+            "category": "holdout_contrast",
+            "expected_status": "success",
+            "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+            "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+          },
+          "options": {},
+          "description": "Row #2"
+        },
+        "testIdx": 10,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "semantic_v2",
+          "id": "H02",
+          "category": "holdout_contrast",
+          "expected_status": "success",
+          "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_1__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "2758",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:54 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      },
+      {
+        "cost": 0,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0
+          },
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success；[values] H02 命中 3/3；[labels] 标签齐全；[no_extra_labels] 无多余行",
+              "componentResults": [
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[status] status=success"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[values] H02 命中 3/3"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[labels] 标签齐全"
+                },
+                {
+                  "pass": true,
+                  "score": 1,
+                  "reason": "[no_extra_labels] 无多余行"
+                }
+              ],
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[status] status=success",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[values] H02 命中 3/3",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[labels] 标签齐全",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            },
+            {
+              "pass": true,
+              "score": 1,
+              "reason": "[no_extra_labels] 无多余行",
+              "assertion": {
+                "type": "javascript",
+                "value": "file://assertions/chatbi_assert.js"
+              }
+            }
+          ]
+        },
+        "id": "9c38b13b-b449-4458-ad1f-12bcf6ba8356",
+        "latencyMs": 4858,
+        "namedScores": {},
+        "prompt": {
+          "raw": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "label": "{{question}}",
+          "config": {}
+        },
+        "promptId": "d3bcaf71c11c2678899be04d872718325f0916b3b0705e805ee29930663a42e2",
+        "promptIdx": 0,
+        "repeatGroupId": "test-3-vars-0",
+        "repeatIndex": 2,
+        "provider": {
+          "id": "http://localhost:8000/api/query",
+          "label": "chatbi-api"
+        },
+        "response": {
+          "raw": "{\"request_id\":\"82b2baee-44e1-4e50-a62d-c9142c6f9d53\",\"mode\":\"semantic_v2\",\"status\":\"success\",\"answer\":\"2026 年 10 月美国市场 GMV 排名前 20 的 SKU 中，有 3 个 SKU 的退款率高于 10%：口红（GMV 排名第 13，退款率 12.46%）、精华液（GMV 排名第 16，退款率 32.21%）、移动电源（GMV 排名第 20，退款率 24.06%）。其中精华液退款率最高，对应 GMV 为 8199.81 元、有效退款额为 2641.46 元；移动电源 GMV 为 6627.08 元、有效退款额为 1594.61 元；口红 GMV 为 10361.63 元、有效退款额为 1291.35 元。本次结果未截断，为完整结果。\\n\\n口径说明：GMV 已剔除 cancelled 和 pending 订单，并基于 order_items 明细聚合；有效退款额按订单下单时间（o.order_date）归属计算订单净表现，仅统计 refund_status 为 approved 的退款。\",\"clarification\":null,\"chart_spec\":{\"type\":\"bar\",\"x\":\"sku_id\",\"y\":[\"gmv\",\"approved_refund\",\"refund_rate\",\"gmv_rank\"],\"columns\":[\"sku_id\",\"sku_name\",\"gmv\",\"approved_refund\",\"refund_rate\",\"gmv_rank\"],\"rows\":[[\"SKU-BC-06\",\"口红\",10361.63,1291.35,0.12462807492643532,13],[\"SKU-BC-02\",\"精华液\",8199.81,2641.46,0.32213673243648333,16],[\"SKU-3C-05\",\"移动电源\",6627.08,1594.61,0.24062030336135976,20]],\"truncated\":false},\"trust_evidence\":{\"matched_metrics\":[\"refund_rate\",\"gmv\"],\"executed_sql\":\"WITH sku_gmv AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.market = 'US' AND o.order_status = 'completed' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), sku_refund AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id JOIN refunds AS r ON r.order_item_id = oi.order_item_id WHERE o.market = 'US' AND o.order_status = 'completed' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' AND r.refund_status = 'approved' GROUP BY oi.sku_id), ranked AS (SELECT g.sku_id, g.sku_name, g.gmv, COALESCE(rf.approved_refund, 0) AS approved_refund, COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) AS refund_rate, RANK() OVER (ORDER BY g.gmv DESC) AS gmv_rank FROM sku_gmv AS g LEFT JOIN sku_refund AS rf ON rf.sku_id = g.sku_id) SELECT sku_id, sku_name, gmv, approved_refund, refund_rate, gmv_rank FROM ranked WHERE gmv_rank <= 20 AND refund_rate > 0.10 ORDER BY gmv_rank LIMIT 100\",\"retry_count\":0,\"rewritten_question\":\"2026 年 10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？\",\"caveats\":[\"GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。\",\"有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。\"],\"guard_actions\":[],\"security_events\":[],\"failed_attempts\":[]},\"observability\":{\"model_name\":\"deepseek-flash\",\"latency_ms\":4849,\"prompt_tokens\":3557,\"completion_tokens\":757,\"estimated_cost_cny\":0.008407}}",
+          "latencyMs": 4858,
+          "cached": false,
+          "metadata": {
+            "http": {
+              "status": 200,
+              "statusText": "OK",
+              "headers": {
+                "content-length": "3119",
+                "content-type": "application/json",
+                "date": "Mon, 30 Nov 2026 08:26:54 GMT",
+                "server": "uvicorn"
+              }
+            }
+          },
+          "output": {
+            "request_id": "82b2baee-44e1-4e50-a62d-c9142c6f9d53",
+            "mode": "semantic_v2",
+            "status": "success",
+            "answer": "2026 年 10 月美国市场 GMV 排名前 20 的 SKU 中，有 3 个 SKU 的退款率高于 10%：口红（GMV 排名第 13，退款率 12.46%）、精华液（GMV 排名第 16，退款率 32.21%）、移动电源（GMV 排名第 20，退款率 24.06%）。其中精华液退款率最高，对应 GMV 为 8199.81 元、有效退款额为 2641.46 元；移动电源 GMV 为 6627.08 元、有效退款额为 1594.61 元；口红 GMV 为 10361.63 元、有效退款额为 1291.35 元。本次结果未截断，为完整结果。\n\n口径说明：GMV 已剔除 cancelled 和 pending 订单，并基于 order_items 明细聚合；有效退款额按订单下单时间（o.order_date）归属计算订单净表现，仅统计 refund_status 为 approved 的退款。",
+            "clarification": null,
+            "chart_spec": {
+              "type": "bar",
+              "x": "sku_id",
+              "y": [
+                "gmv",
+                "approved_refund",
+                "refund_rate",
+                "gmv_rank"
+              ],
+              "columns": [
+                "sku_id",
+                "sku_name",
+                "gmv",
+                "approved_refund",
+                "refund_rate",
+                "gmv_rank"
+              ],
+              "rows": [
+                [
+                  "SKU-BC-06",
+                  "口红",
+                  10361.63,
+                  1291.35,
+                  0.12462807492643532,
+                  13
+                ],
+                [
+                  "SKU-BC-02",
+                  "精华液",
+                  8199.81,
+                  2641.46,
+                  0.32213673243648333,
+                  16
+                ],
+                [
+                  "SKU-3C-05",
+                  "移动电源",
+                  6627.08,
+                  1594.61,
+                  0.24062030336135976,
+                  20
+                ]
+              ],
+              "truncated": false
+            },
+            "trust_evidence": {
+              "matched_metrics": [
+                "refund_rate",
+                "gmv"
+              ],
+              "executed_sql": "WITH sku_gmv AS (SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id WHERE o.market = 'US' AND o.order_status = 'completed' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' GROUP BY oi.sku_id, oi.sku_name), sku_refund AS (SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund FROM orders AS o JOIN order_items AS oi ON oi.order_id = o.order_id JOIN refunds AS r ON r.order_item_id = oi.order_item_id WHERE o.market = 'US' AND o.order_status = 'completed' AND STRFTIME('%Y-%m', o.order_date) = '2026-10' AND r.refund_status = 'approved' GROUP BY oi.sku_id), ranked AS (SELECT g.sku_id, g.sku_name, g.gmv, COALESCE(rf.approved_refund, 0) AS approved_refund, COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(g.gmv, 0) AS refund_rate, RANK() OVER (ORDER BY g.gmv DESC) AS gmv_rank FROM sku_gmv AS g LEFT JOIN sku_refund AS rf ON rf.sku_id = g.sku_id) SELECT sku_id, sku_name, gmv, approved_refund, refund_rate, gmv_rank FROM ranked WHERE gmv_rank <= 20 AND refund_rate > 0.10 ORDER BY gmv_rank LIMIT 100",
+              "retry_count": 0,
+              "rewritten_question": "2026 年 10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+              "caveats": [
+                "GMV（成交总额）：必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。",
+                "有效退款额：默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。"
+              ],
+              "guard_actions": [],
+              "security_events": [],
+              "failed_attempts": []
+            },
+            "observability": {
+              "model_name": "deepseek-flash",
+              "latency_ms": 4849,
+              "prompt_tokens": 3557,
+              "completion_tokens": 757,
+              "estimated_cost_cny": 0.008407
+            }
+          },
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 0,
+              "prompt": 0,
+              "completion": 0,
+              "cached": 0,
+              "numRequests": 0,
+              "completionDetails": {
+                "reasoning": 0,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          }
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "metadata": {
+            "conversationId": "__scenario_1__"
+          },
+          "assert": [
+            {
+              "type": "javascript",
+              "value": "file://assertions/chatbi_assert.js"
+            }
+          ],
+          "vars": {
+            "mode": "semantic_v2",
+            "id": "H02",
+            "category": "holdout_contrast",
+            "expected_status": "success",
+            "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+            "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+          },
+          "options": {},
+          "description": "Row #2"
+        },
+        "testIdx": 11,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 0,
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "numRequests": 0,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "mode": "semantic_v2",
+          "id": "H02",
+          "category": "holdout_contrast",
+          "expected_status": "success",
+          "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+          "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+        },
+        "metadata": {
+          "conversationId": "__scenario_1__",
+          "http": {
+            "status": 200,
+            "statusText": "OK",
+            "headers": {
+              "content-length": "3119",
+              "content-type": "application/json",
+              "date": "Mon, 30 Nov 2026 08:26:54 GMT",
+              "server": "uvicorn"
+            }
+          },
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      }
+    ],
+    "stats": {
+      "successes": 6,
+      "failures": 6,
+      "errors": 0,
+      "tokenUsage": {
+        "prompt": 0,
+        "completion": 0,
+        "cached": 0,
+        "total": 0,
+        "numRequests": 12,
+        "completionDetails": {
+          "reasoning": 0,
+          "acceptedPrediction": 0,
+          "rejectedPrediction": 0,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0
+        },
+        "assertions": {
+          "total": 0,
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "numRequests": 0,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          }
+        }
+      },
+      "durationMs": 12904,
+      "evaluationDurationMs": 12904
+    },
+    "repeatStability": {
+      "totalGroups": 4,
+      "unstableGroups": 0,
+      "groupsWithErrors": 0,
+      "cachedResults": 0,
+      "groups": [
+        {
+          "repeatGroupId": "test-0-vars-0",
+          "promptIdx": 0,
+          "provider": {
+            "id": "http://localhost:8000/api/query",
+            "label": "chatbi-api"
+          },
+          "description": "Row #1",
+          "promptLabel": "{{question}}",
+          "repetitions": 3,
+          "passed": 0,
+          "failed": 3,
+          "errors": 0,
+          "cached": 0,
+          "unstable": false,
+          "passRate": 0,
+          "passRateConfidenceInterval": {
+            "confidenceLevel": 0.95,
+            "lower": 0,
+            "upper": 0.5614970317550455
+          }
+        },
+        {
+          "repeatGroupId": "test-1-vars-0",
+          "promptIdx": 0,
+          "provider": {
+            "id": "http://localhost:8000/api/query",
+            "label": "chatbi-api"
+          },
+          "description": "Row #2",
+          "promptLabel": "{{question}}",
+          "repetitions": 3,
+          "passed": 0,
+          "failed": 3,
+          "errors": 0,
+          "cached": 0,
+          "unstable": false,
+          "passRate": 0,
+          "passRateConfidenceInterval": {
+            "confidenceLevel": 0.95,
+            "lower": 0,
+            "upper": 0.5614970317550455
+          }
+        },
+        {
+          "repeatGroupId": "test-2-vars-0",
+          "promptIdx": 0,
+          "provider": {
+            "id": "http://localhost:8000/api/query",
+            "label": "chatbi-api"
+          },
+          "description": "Row #1",
+          "promptLabel": "{{question}}",
+          "repetitions": 3,
+          "passed": 3,
+          "failed": 0,
+          "errors": 0,
+          "cached": 0,
+          "unstable": false,
+          "passRate": 1,
+          "passRateConfidenceInterval": {
+            "confidenceLevel": 0.95,
+            "lower": 0.43850296824495455,
+            "upper": 1
+          }
+        },
+        {
+          "repeatGroupId": "test-3-vars-0",
+          "promptIdx": 0,
+          "provider": {
+            "id": "http://localhost:8000/api/query",
+            "label": "chatbi-api"
+          },
+          "description": "Row #2",
+          "promptLabel": "{{question}}",
+          "repetitions": 3,
+          "passed": 3,
+          "failed": 0,
+          "errors": 0,
+          "cached": 0,
+          "unstable": false,
+          "passRate": 1,
+          "passRateConfidenceInterval": {
+            "confidenceLevel": 0.95,
+            "lower": 0.43850296824495455,
+            "upper": 1
+          }
+        }
+      ]
+    }
+  },
+  "config": {
+    "tags": {},
+    "description": "ecommerce-chatbi-agent 留出集（H01–H02）",
+    "prompts": [
+      "{{question}}"
+    ],
+    "providers": [
+      {
+        "id": "http",
+        "label": "chatbi-api",
+        "config": {
+          "url": "http://localhost:8000/api/query",
+          "method": "POST",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "question": "{{prompt}}",
+            "mode": "{{mode}}",
+            "history": []
+          },
+          "transformResponse": "json",
+          "timeout": 180000
+        }
+      }
+    ],
+    "tests": [],
+    "scenarios": [
+      {
+        "description": "双模式对比（留出集）",
+        "config": [
+          {
+            "vars": {
+              "mode": "baseline_v1"
+            }
+          },
+          {
+            "vars": {
+              "mode": "semantic_v2"
+            }
+          }
+        ],
+        "tests": [
+          {
+            "vars": {
+              "id": "H01",
+              "category": "holdout_paraphrase",
+              "expected_status": "success",
+              "question": "10 月 US 市场里退款率超过 15% 的 SKU，按 GMV 取最高的 3 个，分别是哪些？",
+              "expected_behavior": "【留出集·S11 改写】条件与排名并列：先筛选退款率 > 15%，再按 GMV 取前 3；标准答案与 S11 相同。用于检验「先筛选后排名」护栏是否泛化，而非记住 S11 原句。"
+            },
+            "assert": [],
+            "options": {},
+            "description": "Row #1"
+          },
+          {
+            "vars": {
+              "id": "H02",
+              "category": "holdout_contrast",
+              "expected_status": "success",
+              "question": "10 月跨境（US）GMV 排名前 20 的 SKU 中，哪些退款率高于 10%？",
+              "expected_behavior": "【留出集·反向语序】先限定 GMV 前 20，再在其中筛选退款率 > 10%：应只返回 SKU-BC-06、SKU-BC-02、SKU-3C-05 三个；若先筛选再取前 20 会多出 SKU-3C-07、SKU-BC-04、SKU-HM-08、SKU-3C-03。"
+            },
+            "assert": [],
+            "options": {},
+            "description": "Row #2"
+          }
+        ]
+      }
+    ],
+    "env": {},
+    "outputPath": [
+      "evals/results/holdout.json"
+    ],
+    "extensions": [],
+    "metadata": {},
+    "evaluateOptions": {
+      "maxConcurrency": 4,
+      "cache": false
+    },
+    "defaultTest": {
+      "assert": [
+        {
+          "type": "javascript",
+          "value": "file://assertions/chatbi_assert.js"
+        }
+      ],
+      "vars": {},
+      "options": {},
+      "metadata": {}
+    },
+    "basePath": "E:\\ecommerce-chatbi-agent\\evals"
+  },
+  "shareableUrl": null,
+  "metadata": {
+    "promptfooVersion": "0.125.1",
+    "nodeVersion": "v24.12.0",
+    "platform": "win32",
+    "arch": "x64",
+    "exportedAt": "2026-11-30T08:27:00.752Z",
+    "evaluationCreatedAt": "2026-11-30T08:26:47.698Z"
+  },
+  "vars": [
+    "mode",
+    "id",
+    "category",
+    "expected_status",
+    "question",
+    "expected_behavior"
+  ],
+  "runtimeOptions": {
+    "eventSource": "cli",
+    "maxConcurrency": 4,
+    "cache": false,
+    "showProgressBar": false,
+    "repeat": 3
+  }
+}

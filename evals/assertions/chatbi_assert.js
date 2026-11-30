@@ -206,6 +206,13 @@ function grade(output, context) {
       const missing = key.labels_all_of.filter((l) => !haystack.includes(l));
       parts.push(component('labels', missing.length === 0, missing.length ? `缺少 ${missing.join(', ')}` : '标签齐全'));
     }
+    if (key.labels_none_of) {
+      // 只看结果行：回答文本里可能合理地提到「被排除的 SKU」
+      const rowText = JSON.stringify(rows);
+      const extra = key.labels_none_of.filter((l) => rowText.includes(l));
+      parts.push(component('no_extra_labels', extra.length === 0,
+        extra.length ? `结果多出 ${extra.join(', ')}（筛选 / 排名先后可能弄反）` : '无多余行'));
+    }
     if (key.answer_must_match) {
       const ok2 = new RegExp(key.answer_must_match).test(String(resp.answer || ''));
       parts.push(component('answer', ok2, ok2 ? '回答包含归因边界说明' : `回答未匹配 /${key.answer_must_match}/`));

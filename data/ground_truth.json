@@ -23,6 +23,47 @@
     "tolerance": 0.01
   },
   {
+    "id": "H02",
+    "description": "留出集：10 月跨境(US) GMV 排名前 20 的 SKU 中退款率 > 10% 的 SKU（先排名取前 20，再在其中筛选；与 S11 的先筛选后排名相反）",
+    "time_basis": "order_date",
+    "sql": "WITH sales AS (\n    SELECT oi.sku_id, oi.sku_name, SUM(oi.qty * oi.unit_price_cny - oi.discount_cny) AS gmv\n    FROM orders AS o\n    JOIN order_items AS oi ON oi.order_id = o.order_id\n    WHERE o.order_status = 'completed'\n      AND o.market = 'US'\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY oi.sku_id, oi.sku_name\n),\nrf AS (\n    SELECT oi.sku_id, SUM(r.refund_amount_cny) AS approved_refund\n    FROM refunds AS r\n    JOIN order_items AS oi ON oi.order_item_id = r.order_item_id\n    JOIN orders AS o ON o.order_id = r.order_id\n    WHERE r.refund_status = 'approved'\n      AND o.order_status = 'completed'\n      AND o.market = 'US'\n      AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31'\n    GROUP BY oi.sku_id\n),\ntop20 AS (\n    SELECT sku_id, sku_name, gmv, RANK() OVER (ORDER BY gmv DESC) AS gmv_rank\n    FROM sales\n)\nSELECT\n    t.sku_id,\n    t.sku_name,\n    t.gmv_rank,\n    ROUND(t.gmv, 2)                           AS gmv,\n    ROUND(COALESCE(rf.approved_refund, 0), 2) AS approved_refund,\n    ROUND(COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(t.gmv, 0), 4) AS refund_rate\nFROM top20 AS t\nLEFT JOIN rf ON rf.sku_id = t.sku_id\nWHERE t.gmv_rank <= 20\n  AND COALESCE(rf.approved_refund, 0) * 1.0 / NULLIF(t.gmv, 0) > 0.10\nORDER BY t.gmv_rank;",
+    "columns": [
+      "sku_id",
+      "sku_name",
+      "gmv_rank",
+      "gmv",
+      "approved_refund",
+      "refund_rate"
+    ],
+    "rows": [
+      [
+        "SKU-BC-06",
+        "口红",
+        13,
+        10361.63,
+        1291.35,
+        0.1246
+      ],
+      [
+        "SKU-BC-02",
+        "精华液",
+        16,
+        8199.81,
+        2641.46,
+        0.3221
+      ],
+      [
+        "SKU-3C-05",
+        "移动电源",
+        20,
+        6627.08,
+        1594.61,
+        0.2406
+      ]
+    ],
+    "tolerance": 0.01
+  },
+  {
     "id": "S01",
     "description": "2026年10月各渠道 GMV 与已完成订单量（completed，按 GMV 降序）",
     "time_basis": "order_date",

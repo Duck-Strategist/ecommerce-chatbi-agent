@@ -15,7 +15,7 @@ from src.db import schema
 
 EXPECTED_GT_IDS = {
     "CORE_TOTALS", "S01", "S02", "S03", "S03_refund_date", "S04", "S05", "S06",
-    "S07", "S08", "S09", "S10", "S11", "S16", "S16_category",
+    "S07", "S08", "S09", "S10", "S11", "S16", "S16_category", "H02",
 }
 
 
