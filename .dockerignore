@@ -1,0 +1,31 @@
+# 机密与本地状态：绝不进入镜像
+.env
+.env.*
+!.env.example
+data/
+logs/
+
+# 开发产物
+.git
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+.vscode/
+.claude/
+node_modules/
+
+# 运行时不需要的内容
+tests/
+docs/
+evals/results/
+evals/assertions/
+evals/answer_keys.json
+evals/promptfooconfig.yaml
+evals/report.py
+Dockerfile
+docker-compose.yml
+.dockerignore
