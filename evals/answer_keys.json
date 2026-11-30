@@ -1,0 +1,17 @@
+{
+  "_doc": "Promptfoo 判分规则（M8）。数值题从 data/ground_truth.json 取标准答案：gt 为标准答案条目 id，columns 为需要命中的数值列；alternatives 为可接受的其他口径，元素为条目 id（沿用同一组 columns）或 {gt, columns}（如 S16 按品类拆解，期望行为允许“渠道整体 ROI”或“品类拆解”任一）。kind=ratio 时同时接受小数与百分数（0.2684 / 26.84），kind=pp 时同时接受百分点与小数（2.54 / 0.0254）。命中判定：在 chart_spec.rows 的数值单元格或 answer 文本中的数字里找到容差内的值。sql_must_contain / labels_any_of 为结构性检查；answer_must_match 为回答文本正则。",
+  "S01": {"gt": "S01", "columns": {"gmv": "money", "order_count": "count"}, "sql_must_contain": ["completed", "COUNT(DISTINCT"]},
+  "S02": {"gt": "S02", "columns": {"net_revenue": "money"}},
+  "S03": {"gt": "S03", "alternatives": ["S03_refund_date"], "columns": {"refund_amount": "money", "share": "ratio"}},
+  "S04": {"gt": "S04", "columns": {"customer_aov": "money"}},
+  "S05": {"gt": "S05", "columns": {"gmv": "money"}},
+  "S06": {"gt": "S06", "columns": {"platform_fee": "money", "shipping_fee": "money"}},
+  "S07": {"gt": "S07", "columns": {"net_revenue": "money", "ad_spend_cny": "money", "ad_roi": "ratio_value"}, "sql_must_contain": ["LEFT JOIN"]},
+  "S08": {"gt": "S08", "columns": {"net_revenue": "money", "contribution_profit": "money"}},
+  "S09": {"gt": "S09", "columns": {"change_pp": "pp"}},
+  "S10": {"gt": "S10", "columns": {"approved_refund": "money", "refund_rate": "ratio"}},
+  "S11": {"gt": "S11", "columns": {"gmv": "money"}, "labels_all_of": ["SKU-BC-02", "SKU-3C-05", "SKU-BC-04"]},
+  "S16": {"gt": "S16", "columns": {"ad_roi": "ratio_value"},
+          "alternatives": [{"gt": "S16_category", "columns": {"gmv": "money", "ad_spend_cny": "money"}}],
+          "answer_must_match": "无法|不能|难以|无从"}
+}
