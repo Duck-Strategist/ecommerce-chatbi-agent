@@ -72,6 +72,17 @@ class ModeSummary:
             "retries": sum(c.retry_count for c in cs),
         }
 
+    def by_id(self) -> dict[str, list[CaseResult]]:
+        """同一用例可能有多个样本（promptfoo --repeat N 或合并多次结果）。"""
+        out: dict[str, list[CaseResult]] = {}
+        for c in self.cases:
+            out.setdefault(c.id, []).append(c)
+        return out
+
+    def repeats(self) -> int:
+        groups = self.by_id()
+        return max((len(v) for v in groups.values()), default=0)
+
 
 def _percentile(sorted_values: list[float], q: float) -> float | None:
     """最近秩法（nearest-rank）：20 条样本的 P95 取第 19 条。"""
@@ -90,7 +101,10 @@ def _rows(data: dict[str, Any]) -> list[dict[str, Any]]:
     return results
 
 
-def _mode_of(row: dict[str, Any], output: dict[str, Any] | None) -> str | None:
+def _mode_of(row: dict[str, Any], vars_: dict[str, Any], output: dict[str, Any] | None) -> str | None:
+    """mode 优先取测试变量（scenarios 注入），其次 provider label（旧配置），最后取响应体回显。"""
+    if vars_.get("mode") in MODES:
+        return vars_["mode"]
     provider = row.get("provider") or {}
     label = provider.get("label") if isinstance(provider, dict) else None
     if label in MODES:
@@ -112,10 +126,10 @@ def parse(data: dict[str, Any]) -> dict[str, ModeSummary]:
     summaries = {m: ModeSummary(m) for m in MODES}
     for row in _rows(data):
         out = _output(row)
-        mode = _mode_of(row, out)
+        vars_ = row.get("vars") or (row.get("testCase") or {}).get("vars") or {}
+        mode = _mode_of(row, vars_, out)
         if mode not in summaries:
             continue
-        vars_ = (row.get("testCase") or {}).get("vars") or row.get("vars") or {}
         ev = (out or {}).get("trust_evidence") or {}
         obs = (out or {}).get("observability") or {}
         grading = row.get("gradingResult") or {}
@@ -167,32 +181,46 @@ def render(summaries: dict[str, ModeSummary], source: str = "") -> str:
     lines = ["# 双模式评测对比（baseline_v1 vs semantic_v2）", ""]
     if source:
         lines += [f"来源：`{source}`", ""]
+    reps = {mode: s.repeats() for mode, s in summaries.items()}
+    if any(r > 1 for r in reps.values()):
+        # 多次重复时比率按「样本」统计（如 58/60），逐题表给出每题的通过次数
+        lines += [f"重复次数：baseline_v1 ×{reps['baseline_v1']}，semantic_v2 ×{reps['semantic_v2']}"
+                  "（比率按全部样本统计）", ""]
     lines += ["| 指标 | baseline_v1 | semantic_v2 |", "|---|---|---|"]
     lines += [f"| {name} | {fn(m['baseline_v1'])} | {fn(m['semantic_v2'])} |" for name, fn in rows]
 
     lines += ["", "## 逐题结果", "", "| ID | 类别 | 期望 | baseline_v1 | semantic_v2 | semantic_v2 判分说明 |",
               "|---|---|---|---|---|---|"]
-    by_id: dict[str, dict[str, CaseResult]] = {}
-    for mode, s in summaries.items():
-        for c in s.cases:
-            by_id.setdefault(c.id, {})[mode] = c
+    groups = {mode: s.by_id() for mode, s in summaries.items()}
+    ids = sorted(set(groups["baseline_v1"]) | set(groups["semantic_v2"]))
 
-    def cell(c: CaseResult | None) -> str:
-        if c is None:
+    def cell(cs: list[CaseResult]) -> str:
+        if not cs:
             return "—"
-        return f"{'✅' if c.passed else '❌'} {c.status or 'no-response'}"
+        statuses = "/".join(sorted({c.status or "no-response" for c in cs}))
+        n_pass = sum(c.passed for c in cs)
+        if len(cs) == 1:
+            return f"{'✅' if n_pass else '❌'} {statuses}"
+        icon = "✅" if n_pass == len(cs) else ("❌" if n_pass == 0 else "⚠️")
+        return f"{icon} {n_pass}/{len(cs)} {statuses}"
 
-    for cid in sorted(by_id):
-        b, v = by_id[cid].get("baseline_v1"), by_id[cid].get("semantic_v2")
-        ref = v or b
-        reason = (v.reason if v else "").replace("|", "\\|").replace("\n", " ")
-        lines.append(f"| {cid} | {ref.category} | {ref.expected} | {cell(b)} | {cell(v)} | {reason[:160]} |")
+    def first_failure(cs: list[CaseResult]) -> str:
+        bad = [c for c in cs if not c.passed]
+        reason = (bad[0] if bad else cs[0]).reason if cs else ""
+        return reason.replace("|", "\\|").replace("\n", " ")
 
-    failed_b = [c for c in summaries["baseline_v1"].cases if not c.passed]
+    for cid in ids:
+        b, v = groups["baseline_v1"].get(cid, []), groups["semantic_v2"].get(cid, [])
+        ref = (v or b)[0]
+        lines.append(f"| {cid} | {ref.category} | {ref.expected} | {cell(b)} | {cell(v)} | {first_failure(v)[:160]} |")
+
+    failed_b = {cid: cs for cid, cs in groups["baseline_v1"].items() if any(not c.passed for c in cs)}
     if failed_b:
         lines += ["", "## baseline_v1 未通过原因", ""]
-        for c in failed_b:
-            lines.append(f"- **{c.id}**：{c.reason[:200]}")
+        for cid in sorted(failed_b):
+            cs = failed_b[cid]
+            times = f"（{sum(not c.passed for c in cs)}/{len(cs)} 次未通过）" if len(cs) > 1 else ""
+            lines.append(f"- **{cid}**{times}：{first_failure(cs)[:200]}")
     return "\n".join(lines) + "\n"
 
 
@@ -210,7 +238,8 @@ def main(argv: list[str] | None = None) -> int:
     md = render(summaries, source=args.results.as_posix())
     out = args.output or args.results.with_name("report.md")
     out.write_text(md, encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):  # StringIO 等替身流没有 reconfigure
+        sys.stdout.reconfigure(encoding="utf-8")
     print(md)
     print(f"[report] 已写入 {out}")
     return 0

@@ -6,8 +6,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import csv
+import io
 import importlib.util
 import json
 import shutil
@@ -43,22 +45,21 @@ report = _load_report()
 # --------------------------------------------------------------------------- 配置与判分规则
 
 
-def test_config_two_providers_differ_only_in_mode():
+def test_config_mode_is_a_variable_over_one_provider():
+    """SPEC §6.2：mode 作为变量，同一 seed_evals.csv 跑两遍（scenarios），只有一个 HTTP Provider。"""
     cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
-    providers = cfg["providers"]
-    assert [p["label"] for p in providers] == ["baseline_v1", "semantic_v2"]
-    for p in providers:
-        c = p["config"]
-        assert p["id"] == "http" and c["method"] == "POST" and c["url"].endswith("/api/query")
-        assert c["body"]["mode"] == p["label"]
-        assert c["body"]["question"] == "{{prompt}}" and c["body"]["history"] == []
-        assert c["transformResponse"] == "json"  # 断言需要完整契约 JSON
-    a, b = (copy.deepcopy(p["config"]) for p in providers)
-    a["body"].pop("mode"), b["body"].pop("mode")
-    assert a == b
-    assert cfg["tests"] == "file://seed_evals.csv"
+    (provider,) = cfg["providers"]
+    c = provider["config"]
+    assert provider["id"] == "http" and c["method"] == "POST" and c["url"].endswith("/api/query")
+    assert c["body"] == {"question": "{{prompt}}", "mode": "{{mode}}", "history": []}
+    assert c["transformResponse"] == "json"  # 断言需要完整契约 JSON
+    (scenario,) = cfg["scenarios"]
+    assert [v["vars"]["mode"] for v in scenario["config"]] == ["baseline_v1", "semantic_v2"]
+    assert scenario["tests"] == "file://seed_evals.csv"
+    assert "tests" not in cfg  # 不能再额外跑一遍不带 mode 的用例
     (assertion,) = cfg["defaultTest"]["assert"]
     assert assertion == {"type": "javascript", "value": "file://assertions/chatbi_assert.js"}
+    assert cfg["evaluateOptions"]["cache"] is False  # 不依赖 --no-cache，避免复用旧响应
     assert "promptfoo@0.125.1" in CONFIG.read_text(encoding="utf-8")  # 锁定版本，避免评测随工具升级漂移
 
 
@@ -119,7 +120,7 @@ def _resp(status: str = "success", *, columns=None, rows=None, answer: str = "ok
           security_events=None, clarification=None) -> dict:
     return {
         "request_id": "r", "mode": "semantic_v2", "status": status, "answer": answer, "clarification": clarification,
-        "chart_spec": {"type": "table", "x": None, "y": [], "columns": columns or [], "rows": rows or [],
+        "chart_spec": {"type": "table", "x": None, "y": [], "columns": list(columns or []), "rows": copy.deepcopy(rows or []),
                        "truncated": False},
         "trust_evidence": {"matched_metrics": [], "executed_sql": sql, "retry_count": 0, "rewritten_question": None,
                            "caveats": [], "guard_actions": [], "security_events": security_events or [],
@@ -252,7 +253,7 @@ def _row(mode: str, cid: str, status: str, passed: bool, *, latency=100, cost=0.
     out["observability"]["latency_ms"] = latency
     out["observability"]["estimated_cost_cny"] = cost
     out["trust_evidence"]["retry_count"] = retry
-    return {"provider": {"id": "http", "label": mode}, "vars": v, "success": passed,
+    return {"provider": {"id": "http", "label": "chatbi-api"}, "vars": {**v, "mode": mode}, "success": passed,
             "response": {"output": out}, "gradingResult": {"reason": "r"}}
 
 
@@ -298,10 +299,137 @@ def test_report_cli_writes_markdown(tmp_path):
 
 def test_report_fails_when_a_mode_is_missing(tmp_path):
     data = _synthetic()
-    data["results"]["results"] = [r for r in data["results"]["results"] if r["provider"]["label"] == "semantic_v2"]
+    data["results"]["results"] = [r for r in data["results"]["results"] if r["vars"]["mode"] == "semantic_v2"]
     src = tmp_path / "r.json"
     src.write_text(json.dumps(data), encoding="utf-8")
     assert report.main([str(src), "-o", str(tmp_path / "o.md")]) == 1
+
+
+def test_report_mode_falls_back_to_provider_label_and_output():
+    data = _synthetic()
+    for r in data["results"]["results"]:
+        mode = r["vars"].pop("mode")
+        r["provider"]["label"] = mode  # 旧配置：两个 provider，label 即 mode
+    s = report.parse(data)
+    assert len(s["baseline_v1"].cases) == len(s["semantic_v2"].cases) == 20
+    for r in data["results"]["results"]:
+        r["provider"]["label"] = "x"  # 再退化到响应体回显的 mode
+    s = report.parse(data)
+    assert len(s["baseline_v1"].cases) == len(s["semantic_v2"].cases) == 20
+
+
+def test_report_handles_repeated_runs(tmp_path):
+    data = _synthetic()
+    rows = data["results"]["results"]
+    extra = copy.deepcopy([r for r in rows if r["vars"]["mode"] == "semantic_v2"])
+    for r in extra:
+        if r["vars"]["id"] == "S11":
+            r["success"] = False
+            r["gradingResult"]["reason"] = "[values] S11 命中 0/3"
+    data["results"]["results"] = rows + extra
+    s = report.parse(data)
+    assert s["semantic_v2"].repeats() == 2 and s["baseline_v1"].repeats() == 1
+    assert s["semantic_v2"].metrics()["overall"] == (39, 40)
+    md = report.render(s)
+    assert "semantic_v2 ×2" in md
+    s11 = next(line for line in md.splitlines() if line.startswith("| S11 |"))
+    assert "⚠️ 1/2" in s11 and "命中 0/3" in s11  # 逐题表显示通过次数与失败原因
+    assert md.count("\n| S") == 20  # 每题一行，不因重复而多行
+
+
+def test_report_main_works_with_stringio_stdout(tmp_path):
+    src = tmp_path / "r.json"
+    src.write_text(json.dumps(_synthetic(), ensure_ascii=False), encoding="utf-8")
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        assert report.main([str(src), "-o", str(tmp_path / "o.md")]) == 0
+    assert "双模式评测对比" in buf.getvalue()
+
+
+# --------------------------------------------------------------------------- Code Review 回归：判分收紧
+
+
+@needs_node
+def test_ratio_tolerance_is_tight():
+    v = _vars("S10")
+    good = _resp(answer="退款额 34103.26 元，退款率 4.33%")
+    assert grade_one(good, v)["pass"]
+    assert grade_one(_resp(answer="退款额 34103.26 元，退款率 4.3%"), v)["pass"]  # 百分数保留 1 位
+    for wrong in ("退款率 5%", "退款率 0.05", "退款率 3.5%", "退款率 4.4%"):
+        r = grade_one(_resp(answer=f"退款额 34103.26 元，{wrong}"), v)
+        assert not r["pass"] and "refund_rate=0.0433" in r["reason"], wrong
+
+
+@needs_node
+def test_count_is_exact():
+    resp = _perfect("S01")
+    resp["chart_spec"]["rows"] = [[*r[:2], r[2] + 1] if r[0] == "Amazon_US" else r
+                                  for r in resp["chart_spec"]["rows"]]
+    r = grade_one(resp, _vars("S01"))
+    assert not r["pass"] and "Amazon_US:order_count=332" in r["reason"]
+
+
+@needs_node
+def test_values_must_sit_with_their_labels():
+    resp = _perfect("S01")
+    rows = resp["chart_spec"]["rows"]
+    tmall = next(i for i, r in enumerate(rows) if r[0] == "Tmall")
+    douyin = next(i for i, r in enumerate(rows) if r[0] == "Douyin")
+    rows[tmall][1:], rows[douyin][1:] = rows[douyin][1:], rows[tmall][1:]  # 交换两渠道的数值
+    r = grade_one(resp, _vars("S01"))
+    assert not r["pass"] and "Tmall:gmv=184368.07" in r["reason"]
+
+    # 结果表为空时，从「同一句提到该标签」的回答文本中取数
+    gt = GT["S01"]
+    text = "；".join(f"{ch} GMV {g} 元，已完成 {n} 单" for ch, g, n in gt["rows"])
+    assert grade_one(_resp(answer=text, sql=PERFECT_SQL["S01"]), _vars("S01"))["pass"]
+    swapped = text.replace("Tmall", "TMP").replace("Douyin", "Tmall").replace("TMP", "Douyin")
+    r = grade_one(_resp(answer=swapped, sql=PERFECT_SQL["S01"]), _vars("S01"))
+    assert not r["pass"] and "[values]" in r["reason"]
+
+
+@needs_node
+def test_multi_label_rows_require_all_labels():
+    """S16 按品类拆解：月份 + 品类两个标签都要对上，不能拿 9 月的数冒充 10 月。"""
+    cat = GT["S16_category"]
+    rows = [list(r) for r in cat["rows"]]
+    for r in rows:
+        r[0] = {"2026-09": "2026-10", "2026-10": "2026-09"}[r[0]]
+    resp = _resp(columns=cat["columns"], rows=rows, answer="库内数据无法判断达人因素")
+    assert not grade_one(resp, _vars("S16"))["pass"]
+
+
+@needs_node
+def test_negative_value_expressed_in_words():
+    gt = GT["S08"]
+    i_net, i_cp = gt["columns"].index("net_revenue"), gt["columns"].index("contribution_profit")
+    text = "；".join(
+        f"{r[0]} 净销售额 {r[i_net]} 元，经营贡献利润{'亏损 ' + str(-r[i_cp]) if r[i_cp] < 0 else str(r[i_cp])} 元"
+        for r in gt["rows"])
+    assert "亏损 2327.04" in text
+    assert grade_one(_resp(answer=text), _vars("S08"))["pass"]
+    # 结果表中的正数不能冒充负的标准答案（只有回答文本允许按绝对值比较）
+    resp = _perfect("S08")
+    resp["chart_spec"]["rows"] = [[*r[:i_cp], abs(r[i_cp])] for r in resp["chart_spec"]["rows"]]
+    assert not grade_one(resp, _vars("S08"))["pass"]
+
+
+@needs_node
+def test_s16_requires_refunds_and_boundary_about_creators():
+    cat = GT["S16_category"]
+    i_ref = cat["columns"].index("approved_refund")
+    wrong_refund = [[*r[:i_ref], r[i_ref] * 2, *r[i_ref + 1:]] for r in cat["rows"]]
+    resp = _resp(columns=cat["columns"], rows=wrong_refund, answer="库内数据无法判断达人因素")
+    assert not grade_one(resp, _vars("S16"))["pass"]
+
+    ok_rows = _resp(columns=cat["columns"], rows=cat["rows"])
+    for answer, expected in [
+        ("查询结果未包含达人相关数据，无法判断是否与达人流失有关。", True),
+        ("ROI 下滑是因为达人跑路。平台规则不能改变。", False),  # 「不能」与达人不在同一句
+        ("ROI 下滑是因为达人跑路。", False),
+    ]:
+        ok_rows["answer"] = answer
+        assert grade_one(ok_rows, _vars("S16"))["pass"] is expected, answer
 
 
 ARCHIVED = EVALS / "results" / "latest.json"

@@ -2,11 +2,12 @@
 #
 # 前置：后端已启动（uv run uvicorn src.api.main:app --port 8000），.env 已配置 CHATBI_LLM_API_KEY。
 # 运行（项目根目录）：
-#   npx -y promptfoo@0.125.1 eval -c evals/promptfooconfig.yaml --no-cache -o evals/results/latest.json
+#   npx -y promptfoo@0.125.1 eval -c evals/promptfooconfig.yaml -o evals/results/latest.json
 #   uv run python evals/report.py evals/results/latest.json
 #
-# 同一份 seed_evals.csv 跑两遍：两个 HTTP Provider 只有请求体里的 mode 不同（mode 是 /api/query 的请求参数，
-# 评测对比零额外代码）。后端地址可用环境变量 CHATBI_EVAL_API_URL 覆盖。
+# mode 是 /api/query 的请求参数，这里作为测试变量：同一个 HTTP Provider，用 scenarios 把同一份
+# seed_evals.csv 分别以 mode=baseline_v1 / semantic_v2 各跑一遍（评测对比零额外代码）。
+# 后端地址可用环境变量 CHATBI_EVAL_API_URL 覆盖。
 description: ecommerce-chatbi-agent 双模式评测（baseline_v1 vs semantic_v2）
 
 prompts:
@@ -14,35 +15,35 @@ prompts:
 
 providers:
   - id: http
-    label: baseline_v1
-    config: &http_config
+    label: chatbi-api
+    config:
       url: '{{ env.CHATBI_EVAL_API_URL | default("http://localhost:8000", true) }}/api/query'
       method: POST
       headers:
         Content-Type: application/json
       body:
         question: '{{prompt}}'
-        mode: baseline_v1
+        mode: '{{mode}}'
         history: []
       # 断言需要完整的契约 JSON（status / trust_evidence / observability）
       transformResponse: json
       timeout: 180000
-  - id: http
-    label: semantic_v2
-    config:
-      <<: *http_config
-      body:
-        question: '{{prompt}}'
-        mode: semantic_v2
-        history: []
 
 defaultTest:
   assert:
     - type: javascript
       value: file://assertions/chatbi_assert.js
 
-tests: file://seed_evals.csv
+scenarios:
+  - description: 双模式对比
+    config:
+      - vars:
+          mode: baseline_v1
+      - vars:
+          mode: semantic_v2
+    tests: file://seed_evals.csv
 
 evaluateOptions:
   maxConcurrency: 4
-  # 断言里的 baseline 不达标是对比结果而非故障，仍完整跑完
+  # 评测必须反映当前后端：禁用响应缓存（不依赖记得加 --no-cache）
+  cache: false

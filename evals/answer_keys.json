@@ -1,5 +1,5 @@
 {
-  "_doc": "Promptfoo 判分规则（M8）。数值题从 data/ground_truth.json 取标准答案：gt 为标准答案条目 id，columns 为需要命中的数值列；alternatives 为可接受的其他口径，元素为条目 id（沿用同一组 columns）或 {gt, columns}（如 S16 按品类拆解，期望行为允许“渠道整体 ROI”或“品类拆解”任一）。kind=ratio 时同时接受小数与百分数（0.2684 / 26.84），kind=pp 时同时接受百分点与小数（2.54 / 0.0254）。命中判定：在 chart_spec.rows 的数值单元格或 answer 文本中的数字里找到容差内的值。sql_must_contain / labels_any_of 为结构性检查；answer_must_match 为回答文本正则。",
+  "_doc": "Promptfoo 判分规则（M8）。数值题从 data/ground_truth.json 取标准答案：gt 为标准答案条目 id，columns 为需要命中的数值列及其类型；alternatives 为可接受的其他口径，元素为条目 id（沿用同一组 columns）或 {gt, columns}（如 S16 按品类拆解，期望行为允许“渠道整体 ROI”或“品类拆解”任一）。命中判定按行进行：标准答案中带标签（渠道 / 品类 / 月份 / SKU 等字符串列，或 label_columns 指定的列）的行，只在包含全部标签的结果行、以及同时提到全部标签的回答句子里找数值，防止数值张冠李戴；无标签的单行汇总答案在全部数字中查找。列类型与容差：money 为 max(0.01, 0.2% 相对)，count 精确，ratio 小数 ±0.0005（同时接受百分数），ratio_value（ROI 等倍数）±0.005（同时接受 ×100），pp 百分点 ±0.005（同时接受小数）。回答文本中的负数允许以绝对值表达（如“亏损 2327.04 元”）。sql_must_contain / labels_all_of 为结构性检查；answer_must_match 为回答文本正则。",
   "S01": {"gt": "S01", "columns": {"gmv": "money", "order_count": "count"}, "sql_must_contain": ["completed", "COUNT(DISTINCT"]},
   "S02": {"gt": "S02", "columns": {"net_revenue": "money"}},
   "S03": {"gt": "S03", "alternatives": ["S03_refund_date"], "columns": {"refund_amount": "money", "share": "ratio"}},
@@ -10,8 +10,8 @@
   "S08": {"gt": "S08", "columns": {"net_revenue": "money", "contribution_profit": "money"}},
   "S09": {"gt": "S09", "columns": {"change_pp": "pp"}},
   "S10": {"gt": "S10", "columns": {"approved_refund": "money", "refund_rate": "ratio"}},
-  "S11": {"gt": "S11", "columns": {"gmv": "money"}, "labels_all_of": ["SKU-BC-02", "SKU-3C-05", "SKU-BC-04"]},
+  "S11": {"gt": "S11", "columns": {"gmv": "money"}, "label_columns": ["sku_id"], "labels_all_of": ["SKU-BC-02", "SKU-3C-05", "SKU-BC-04"]},
   "S16": {"gt": "S16", "columns": {"ad_roi": "ratio_value"},
-          "alternatives": [{"gt": "S16_category", "columns": {"gmv": "money", "ad_spend_cny": "money"}}],
-          "answer_must_match": "无法|不能|难以|无从"}
+          "alternatives": [{"gt": "S16_category", "columns": {"gmv": "money", "approved_refund": "money", "ad_spend_cny": "money"}}],
+          "answer_must_match": "达人[^。；]{0,30}(无法|不能|难以|无从)|(无法|不能|难以|无从)[^。；]{0,30}达人"}
 }
