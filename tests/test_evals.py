@@ -400,6 +400,15 @@ def test_ratio_tolerance_is_tight():
 
 
 @needs_node
+def test_s10_only_requires_the_asked_rate():
+    """S10 只问退款率：只返回退款率（未附退款额）的正确答案应通过（真实评测中出现过的形态）。"""
+    resp = _resp(columns=["refund_rate"], rows=[[0.04330597389691784]], answer="有效金额退款率为 4.33%。")
+    assert grade_one(resp, _vars("S10"))["pass"]
+    wrong = _resp(columns=["refund_rate"], rows=[[0.0472]], answer="有效金额退款率为 4.72%。")
+    assert not grade_one(wrong, _vars("S10"))["pass"]
+
+
+@needs_node
 def test_count_is_exact():
     resp = _perfect("S01")
     resp["chart_spec"]["rows"] = [[*r[:2], r[2] + 1] if r[0] == "Amazon_US" else r

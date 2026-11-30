@@ -9,7 +9,7 @@
   "S07": {"gt": "S07", "columns": {"net_revenue": "money", "ad_spend_cny": "money", "ad_roi": "ratio_value"}, "sql_must_contain": ["LEFT JOIN"]},
   "S08": {"gt": "S08", "columns": {"net_revenue": "money", "contribution_profit": "money"}},
   "S09": {"gt": "S09", "columns": {"change_pp": "pp"}},
-  "S10": {"gt": "S10", "columns": {"approved_refund": "money", "refund_rate": "ratio"}},
+  "S10": {"gt": "S10", "columns": {"refund_rate": "ratio"}},
   "S11": {"gt": "S11", "columns": {"gmv": "money"}, "label_columns": ["sku_id"], "labels_all_of": ["SKU-BC-02", "SKU-3C-05", "SKU-BC-04"]},
   "S15": {"options_all_of": ["小家电", "个护美妆", "3C配件", "家居日用"]},
   "S16": {"gt": "S16", "columns": {"ad_roi": "ratio_value"},

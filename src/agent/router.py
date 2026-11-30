@@ -88,6 +88,15 @@ def resolve_entity(term: str, dim: Dimension) -> str | None:
     return None
 
 
+_ENTITY_SEPARATORS = re.compile(r"[、，,;；/&+]|\s+|(?<=\S)(?:和|与|及|以及|跟)(?=\S)")
+
+
+def split_entity_terms(term: str) -> list[str]:
+    """把「3C、家居」「天猫和抖音」这类合并的实体说法拆成单个词（去掉「」引号与空白）。"""
+    parts = [p.strip(" 「」『』\"'“”") for p in _ENTITY_SEPARATORS.split(term)]
+    return [p for p in parts if p] or [term.strip()]
+
+
 def entity_hints(question: str) -> list[str]:
     """问题中出现的中文渠道别名 → 提示 SQL 生成节点使用枚举值。"""
     lowered = question.lower()
@@ -320,9 +329,11 @@ class Router:
     def _llm_clarification(self, d: _LLMRoute, question: str) -> tuple[str, Clarification] | None:
         if d.clarify_type == "unknown_entity" and d.unknown_entity:
             dim: Dimension = d.entity_dimension or ("channel" if re.search(r"渠道|平台", question) else "category")
-            if resolve_entity(d.unknown_entity, dim) is not None:
-                return None  # 其实是已知实体的别名（如 天猫 → Tmall）：不追问，直接回答
-            return unknown_entity_clarification(dim, d.unknown_entity)
+            # LLM 可能把多个实体合并成一个词返回（如「3C、家居」）：逐个核对，全部是已知实体（或其别名）才放行
+            unknown = [t for t in split_entity_terms(d.unknown_entity) if resolve_entity(t, dim) is None]
+            if not unknown:
+                return None  # 其实是已知实体的别名（如 天猫 → Tmall、3C → 3C配件）：不追问，直接回答
+            return unknown_entity_clarification(dim, unknown[0])
         metric_opts, time_opts = trigger_options(self.layer)
         if d.clarify_type == "ranking_metric":
             return "请确认排序指标：", Clarification(questions=["“最好”按哪个指标排序？"], options=[metric_opts])

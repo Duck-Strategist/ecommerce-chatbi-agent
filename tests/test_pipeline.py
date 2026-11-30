@@ -418,6 +418,29 @@ def test_llm_unknown_entity_that_is_an_alias_is_answered(run):
     assert resp.status == "success" and "sql_generate" in llm.stages()
 
 
+@pytest.mark.parametrize("merged, dim", [
+    ("3C、家居", "category"),       # 留出集 H39：LLM 把两个品类简称合并成一个「未知实体」返回
+    ("「3C」和「家居」", "category"),
+    ("天猫和抖音", "channel"),
+    ("个护美妆, 小家电", "category"),
+])
+def test_llm_merged_known_entities_are_answered(run, merged, dim):
+    llm = scripted(router=route(route="clarify", clarify_type="unknown_entity",
+                                unknown_entity=merged, entity_dimension=dim),
+                   sql_generate=sql(GOOD_SQL), summarize="ok")
+    resp = run(llm, "10月「3C」和「家居」两个品类的毛利率分别是多少？")
+    assert resp.status == "success" and "sql_generate" in llm.stages()
+
+
+def test_llm_merged_entities_clarify_only_the_unknown_part(run):
+    llm = scripted(router=route(route="clarify", clarify_type="unknown_entity",
+                                unknown_entity="3C、宠物用品", entity_dimension="category"))
+    resp = run(llm, "10月3C和宠物用品的毛利率")
+    assert resp.status == "need_clarification" and resp.trust_evidence.executed_sql is None
+    assert "宠物用品" in resp.answer and "3C、" not in resp.answer
+    assert resp.clarification.options == [["小家电", "个护美妆", "3C配件", "家居日用"]]
+
+
 def test_clarification_options_do_not_depend_on_trigger_order():
     import yaml
 
