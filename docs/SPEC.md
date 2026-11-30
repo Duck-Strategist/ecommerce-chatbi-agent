@@ -63,7 +63,7 @@ src/
     context.py               # 按命中指标裁剪出需注入的口径片段
   mcp_server/
     query_service.py         # QueryService：guard → execute → 结果封装
-    server.py                # （M4）轻量 FastMCP stdio 只读 Server：list_schema（去 PII 的 DDL）/ run_readonly_sql（内部只调 QueryService）
+    server.py                # （M4）轻量 MCPServer（mcp 2.x，即 1.x 的 FastMCP）stdio 只读 Server：list_schema（去 PII 的 DDL）/ run_readonly_sql（内部只调 QueryService）
   agent/
     modes.py                 # ModeProfile 定义
     pipeline.py              # 状态机主循环
@@ -269,7 +269,7 @@ open_readonly(db_path, timeout_ms) -> sqlite3.Connection
 - 任一 DENY → `sqlite3.DatabaseError: not authorized`，`QueryService` 将其映射为 `blocked_security`（错误码 `SEC_AUTHORIZER_DENY`），**不进入 ReAct 重试**。
 - 超时：`_progress` 超过 `CHATBI_QUERY_TIMEOUT_MS`（默认 5000，显式传入 ≤0 直接 ValueError）返回非零 → `sqlite3.OperationalError: interrupted` → 映射为 `error`（`QUERY_TIMEOUT`）。
 - 连接策略：每个请求新建连接、用完关闭（SQLite 只读打开成本极低，避免跨线程共享状态；保持 `check_same_thread` 默认值 True，连接不跨线程使用）。
-- 实现位置：`GuardedConnection.run_select(sql, max_rows)` 负责执行 + `fetchmany(max_rows+1)` 截断 + 把 sqlite3 异常翻译为 `QueryError` 家族（authorizer 拒绝 → `SEC_AUTHORIZER_DENY`；驱动层多语句 → `SEC_MULTI_STATEMENT`；只读写入 → `SEC_WRITE_BLOCKED`；中断 → `QUERY_TIMEOUT`；值或 SQL 超长 → `RESOURCE_LIMIT`；其余 → 可重试的 `SQL_EXECUTION_ERROR`）。**分类一律基于 `sqlite_errorcode`（AUTH / INTERRUPT / TOOBIG / READONLY），不匹配错误消息文本**——SQLite 消息会回显用户写的标识符（如 `no such column: readonly`）。`SEC_WRITE_BLOCKED` 的层级按连接状态归因：已验证 query_only 记 L3，否则记 L4。AST 校验不在此层，由 M4 QueryService 在调用前完成。
+- 实现位置：`GuardedConnection.run_select(sql, max_rows)` 负责执行 + `fetchmany(max_rows+1)` 截断 + 把 sqlite3 异常翻译为 `QueryError` 家族（authorizer 拒绝 → `SEC_AUTHORIZER_DENY`；驱动层多语句 → `SEC_MULTI_STATEMENT`；只读写入 → `SEC_WRITE_BLOCKED`；中断 → `QUERY_TIMEOUT`；值或 SQL 超长 → `RESOURCE_LIMIT`；（QueryService 另将库文件缺失 / 无法只读打开映射为 `DB_UNAVAILABLE`）其余 → 可重试的 `SQL_EXECUTION_ERROR`）。**分类一律基于 `sqlite_errorcode`（AUTH / INTERRUPT / TOOBIG / READONLY），不匹配错误消息文本**——SQLite 消息会回显用户写的标识符（如 `no such column: readonly`）。`SEC_WRITE_BLOCKED` 的层级按连接状态归因：已验证 query_only 记 L3，否则记 L4。AST 校验不在此层，由 M4 QueryService 在调用前完成。
 - 资源上限：单个字符串/BLOB 值 ≤ 100,000 字节、SQL 文本 ≤ 100,000 字节；authorizer 额外拒绝 `randomblob` / `zeroblob`（progress handler 无法中断单条指令内的大块分配）。
 - `GuardedConnection` 只保留 `run_select()` 一个执行入口；继承的 `execute / executemany / executescript / cursor / backup / blobopen / iterdump` 全部禁用（`backup` 为页级复制、不经 authorizer，会带出 PII）。
 
@@ -343,7 +343,7 @@ GuardResult:
 
 ### 2.6 出口扫描（L5）
 
-结果返回前扫描：列名含 `phone/mobile/tel` 或单元格值匹配 `^1[3-9]\d{9}$` / `^\+1-\d{3}-\d{4}$` → 该列替换为 `***` 并记录安全事件。理论上前几层已拦截，此层只作最后兜底与告警指标。
+结果返回前扫描：列名（先拆 camelCase 再切词）含 `phone/mobile/tel/cellphone` 或含「手机/电话」→ 整列替换为 `***`；单元格中**任意位置**出现号码（`(?<!\d)1[3-9]\d{9}(?!\d)` / `\+1-\d{3}-\d{4}`，含 group_concat、拼接文本）→ 只打码号码本身（`138****5678`），整数单元格整格替换；均记录 `SEC_EGRESS_PII` 安全事件。BLOB 单元格转为 `0x...` 十六进制字符串，保证结果可 JSON 序列化。理论上前几层已拦截，此层只作最后兜底与告警指标。
 
 ### 2.7 安全事件处理
 
@@ -398,8 +398,9 @@ PROFILES = {
 
 1. `semantic/loader.py` 启动时把 YAML 解析为 Pydantic 模型（字段缺失即启动失败）。
 2. `MetricMatcher`：先关键词/同义词匹配（"GMV/成交额"、"净销售/净收入"、"ROI/ROAS/投产比"、"毛利率"、"毛利额"、"退款率"、"贡献利润"、"客单价"→`customer_aov`、"客户数/下单人数"→`active_customers`、"销量/件数"→`sales_volume`、"运费"→`shipping_fee`、"佣金/平台费"→`platform_fee`、"订单量/单量"→`order_count`、"笔单价/均单价"→`order_aov`…；"客单价"默认 `customer_aov`），未命中再由 LLM 从指标清单中选择；输出 `matched_metrics: list[str]`。S12 追问选项「净销售额 / 销量 / 毛利额」分别映射到 `net_revenue / sales_volume / gross_profit`。
-3. `semantic/context.py` 只拼接命中指标的 `name / formula / filter / note` + 全部 `sql_guardrails` + 依赖指标（如 `ad_roi` 自动带上 `net_revenue → gmv, approved_refund`），控制 token。
-4. `matched_metrics` 原样写入 `trust_evidence`。
+3. `semantic/context.py` 只拼接命中指标的 `name / formula / filter / note` + 全部 `sql_guardrails` + 依赖指标（如 `ad_roi` 自动带上 `net_revenue → gmv, approved_refund`），控制 token。依赖从公式中的标识符解析：指标 key、辅助术语 `cogs`（定义挂在毛利率下）、以及 `SUM(别名.列)` 型单列指标的列名（如 `contribution_profit` 裸写 `platform_fee_cny` → 依赖 `platform_fee`，从而注入"禁止 JOIN 明细后 SUM"的说明）。
+4. 加载时校验：Pydantic 严格模型（未知字段报错）；公式 / 过滤中的 `别名.列` 必须是真实列（别名约定 o/oi/r/a），裸标识符必须是指标、辅助术语、物理列或 SQL 关键字；公式 / 过滤不得引用 PII 字段；依赖不成环；同一列不得被多个指标 `SUM`（避免依赖解析歧义）；`blocked_columns` 与 `schema.PII_COLUMNS` 一致。任一失败即拒绝启动。加载结果是进程级单例，所有容器字段均为不可变类型（`MappingProxyType` / tuple）。
+5. `matched_metrics` 原样写入 `trust_evidence`。
 
 ### 3.3 semantic_v2 状态机（含 ReAct ≤ 2 次）
 
@@ -606,7 +607,7 @@ PipelineState:
 
 ## 8. 依赖（计划加入 `pyproject.toml`）
 
-运行：`fastapi`、`uvicorn[standard]`、`pydantic>=2`、`pydantic-settings`、`sqlglot`（**锁定小版本**，AST 类名随版本变化）、`pyyaml`（已有）、`httpx`、`openai`（OpenAI 兼容客户端）、`streamlit`、`mcp`（官方 Python SDK，使用其 FastMCP）。
+运行：`fastapi`、`uvicorn[standard]`、`pydantic>=2`、`pydantic-settings`、`sqlglot`（**锁定小版本**，AST 类名随版本变化）、`pyyaml`（已有）、`httpx`、`openai`（OpenAI 兼容客户端）、`streamlit`、`mcp~=2.3`（官方 Python SDK；2.x 中 FastMCP 已更名为 `MCPServer`）。
 开发：`pytest`（已有）、`pytest-asyncio`。Promptfoo 通过 `npx promptfoo` 运行，不进 Python 依赖。
 
 ---
@@ -629,7 +630,7 @@ PipelineState:
   验收：`tests/test_readonly_conn.py` 通过（写入失败、PRAGMA/ATTACH/系统表被拒、`customer_phone` 与 `SELECT * FROM orders` 被 L2 独立拦截、超时中断）。
 - [x] **M3 AST 安全拦截器**（2026-11-29 完成，test_security.py + test_sql_guard_limit.py 共 328 个用例通过、2 个 xfail 固化已知引擎限制；已修复 Code Review 7 项问题）：`src/security/sql_guard.py`（§2.3 全部 11 步、§2.4 星号规则、§2.5 LIMIT 改写）、`src/security/audit.py`。
   验收：`tests/test_security.py`（§6.1 四类攻击矩阵，L1 拦截 + 绕过 L1 后 L2 拦截）与 `tests/test_sql_guard_limit.py` 通过。
-- [ ] **M4 QueryService、语义层加载与 MCP Server**：`src/mcp_server/query_service.py`（guard → execute → fetchmany 截断 → 出口扫描 → 错误码映射，拦截时 `executed_sql=null`、原始 SQL 只进 `security_events[].offending_sql`）、`src/semantic/loader.py`、`src/semantic/context.py`、`src/mcp_server/server.py`（轻量 FastMCP stdio 只读 Server，工具 `list_schema` / `run_readonly_sql`，内部只调 QueryService，不另开数据库连接）。
+- [x] **M4 QueryService、语义层加载与 MCP Server**（2026-11-29 完成，test_semantic_layer / test_query_service / test_mcp_server 共 80 个用例通过；已修复 Code Review 7 项问题）：`src/mcp_server/query_service.py`（guard → execute → fetchmany 截断 → 出口扫描 → 错误码映射，拦截时 `executed_sql=null`、原始 SQL 只进 `security_events[].offending_sql`）、`src/semantic/loader.py`、`src/semantic/context.py`、`src/mcp_server/server.py`（轻量 MCPServer stdio 只读 Server，工具 `list_schema` / `run_readonly_sql`，内部只调 QueryService，不另开数据库连接）。
   验收：语义层 15 个指标可加载并通过依赖解析；QueryService 对 ground_truth 中的标准 SQL 结果一致；安全错误正确映射为 `blocked_security`；`tests/test_mcp_server.py` 通过（`list_schema` 不含 `customer_phone`，`run_readonly_sql` 对 PII / 写库 / 系统表攻击返回与 QueryService 相同的错误码）。
 - [ ] **M5 baseline_v1 管线 + API 契约**：`src/agent/llm/`（deepseek-flash 客户端、Mock、计价）、`modes.py`、`pipeline.py`（baseline 路径）、`sql_generator.py`（结构化输出 `action=sql|refuse`，refuse → `SEC_LLM_REFUSED`）、`summarizer.py`（含空结果模板）、`chart.py`、`src/api/`。
   验收：`tests/test_api_contract.py` 通过（5 种 status 字段齐全；拦截/追问/拒答时 `executed_sql=null`；baseline 下 Mock LLM 返回 `refuse` 映射为 `blocked_security` 而非 `SQL_PARSE_ERROR`）；Mock 下 baseline 端到端可跑；确认 deepseek-flash 关闭思考模式参数并实测 1 次真实调用。

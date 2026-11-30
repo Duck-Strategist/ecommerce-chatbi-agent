@@ -3,6 +3,7 @@ name = "ecommerce-chatbi-agent"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "mcp~=2.3.0",  # 2.x 将 FastMCP 更名为 MCPServer，跨大版本 API 不兼容
     "pydantic>=2",
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.4",

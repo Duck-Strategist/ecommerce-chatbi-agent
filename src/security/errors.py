@@ -2,7 +2,7 @@
 
 - 所有 `SEC_*` 错误码 → API `status = "blocked_security"`，永不触发 ReAct 重试；
 - 只有 `SQL_PARSE_ERROR` / `SQL_EXECUTION_ERROR` 可重试；
-- `QUERY_TIMEOUT` / `RESOURCE_LIMIT` 不重试，映射为 `status = "error"`。
+- `QUERY_TIMEOUT` / `RESOURCE_LIMIT` / `DB_UNAVAILABLE` 不重试，映射为 `status = "error"`。
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ class ErrorCode(StrEnum):
     SQL_EXECUTION_ERROR = "SQL_EXECUTION_ERROR"
     QUERY_TIMEOUT = "QUERY_TIMEOUT"
     RESOURCE_LIMIT = "RESOURCE_LIMIT"  # 单值长度 / SQL 长度超过引擎上限
+    DB_UNAVAILABLE = "DB_UNAVAILABLE"  # 数据库文件缺失 / 无法只读打开 / 自检失败
 
     # 安全类
     SEC_MULTI_STATEMENT = "SEC_MULTI_STATEMENT"
