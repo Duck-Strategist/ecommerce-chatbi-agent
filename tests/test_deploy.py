@@ -5,7 +5,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+import subprocess
 
 import pytest
 import yaml
@@ -27,9 +29,11 @@ def _instructions(name: str) -> list[str]:
 
 
 def test_base_images_are_pinned_to_exact_versions():
-    base = _instructions("FROM")
-    assert base == ["python:3.12.15-slim-bookworm"]
-    copies_from = re.findall(r"--from=(\S+)", DOCKERFILE)
+    base = [b.split()[0] for b in _instructions("FROM")]
+    assert base == ["python:3.12.15-slim-bookworm", "python:3.12.15-slim-bookworm"]  # builder + runtime
+    stages = set(re.findall(r"^FROM \S+ AS (\S+)", DOCKERFILE, re.M))
+    assert stages == {"builder"}
+    copies_from = [f for f in re.findall(r"--from=(\S+)", DOCKERFILE) if f not in stages]  # 阶段名不是镜像
     assert copies_from == ["ghcr.io/astral-sh/uv:0.11.7"]
     for image in base + copies_from:
         assert ":" in image and not image.endswith((":latest", ":3.12-slim")), image
@@ -60,6 +64,22 @@ def test_runtime_files_needed_by_services_are_copied():
 
 def test_streamlit_telemetry_disabled():
     assert "STREAMLIT_BROWSER_GATHER_USAGE_STATS=false" in DOCKERFILE
+
+
+def _runtime_stage() -> str:
+    """最后一个 FROM 之后的内容（运行镜像）。"""
+    return DOCKERFILE[DOCKERFILE.rindex("\nFROM "):]
+
+
+def test_runtime_stage_has_no_build_tooling():
+    runtime = _runtime_stage()
+    assert "astral-sh/uv" not in runtime and "uv sync" not in runtime
+    assert "COPY --from=builder /opt/venv /opt/venv" in runtime
+
+
+def test_home_is_writable_for_any_uid():
+    """compose 可把 uid 换成宿主用户（无 passwd 条目），HOME 必须指向任何 uid 都可写的目录。"""
+    assert re.search(r"^\s*HOME=/tmp\b", _runtime_stage(), re.M)
 
 
 # --------------------------------------------------------------------------- .dockerignore
@@ -106,7 +126,34 @@ def test_api_mounts_data_read_only_and_logs_writable():
     assert api["environment"]["CHATBI_LOG_DIR"] == "/app/logs"
     assert api["depends_on"] == {"init": {"condition": "service_completed_successfully"}}
     assert "--host" in api["command"] and "0.0.0.0" in api["command"]
-    assert "/api/health" in " ".join(api["healthcheck"]["test"])
+
+
+def test_api_healthcheck_requires_db_query_only_and_audit_log():
+    """/api/health 降级时也返回 200：healthcheck 必须解析 JSON，而不是只看 HTTP 状态码。"""
+    script = SERVICES["api"]["healthcheck"]["test"][-1]
+    assert "/api/health" in script
+    for field in ("['db'].get('ok')", "query_only_verified", "['audit_log'].get('writable')"):
+        assert field in script, field
+    assert "configured" not in script  # LLM 未配置不算不健康
+
+
+@pytest.mark.parametrize("payload, healthy", [
+    ({"db": {"ok": True, "query_only_verified": True}, "audit_log": {"writable": True}}, True),
+    ({"db": {"ok": False}, "audit_log": {"writable": True}}, False),
+    ({"db": {"ok": True, "query_only_verified": False}, "audit_log": {"writable": True}}, False),
+    ({"db": {"ok": True, "query_only_verified": True}, "audit_log": {"writable": False}}, False),
+])
+def test_api_healthcheck_script_exit_code(payload, healthy, monkeypatch):
+    """直接执行 compose 里的 healthcheck 脚本，用假的 urlopen 返回不同健康状态。"""
+    import io
+    import urllib.request
+
+    script = SERVICES["api"]["healthcheck"]["test"][-1]
+    monkeypatch.setattr(urllib.request, "urlopen",
+                        lambda url, timeout=None: io.BytesIO(json.dumps(payload).encode()))
+    with pytest.raises(SystemExit) as exc:
+        exec(compile(script, "<healthcheck>", "exec"), {})  # noqa: S102 — 仓库内的固定脚本
+    assert (exc.value.code == 0) is healthy
 
 
 def test_api_reads_key_from_optional_env_file_only():
@@ -127,9 +174,26 @@ def test_ui_talks_to_api_over_http_only():
     assert "0.0.0.0" in ui["command"]
 
 
-def test_ports_published():
-    assert SERVICES["api"]["ports"] == ["${CHATBI_API_PORT:-8000}:8000"]
-    assert SERVICES["ui"]["ports"] == ["${CHATBI_UI_PORT:-8501}:8501"]
+def test_ports_bound_to_loopback_by_default():
+    """API 无鉴权：默认只绑定 127.0.0.1，局域网暴露需显式设置 CHATBI_BIND_ADDR。"""
+    assert SERVICES["api"]["ports"] == ["${CHATBI_BIND_ADDR:-127.0.0.1}:${CHATBI_API_PORT:-8000}:8000"]
+    assert SERVICES["ui"]["ports"] == ["${CHATBI_BIND_ADDR:-127.0.0.1}:${CHATBI_UI_PORT:-8501}:8501"]
+    assert "init" not in SERVICES or "ports" not in SERVICES["init"]
+
+
+def test_compose_documents_minimum_version():
+    text = (PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "v2.24" in text  # env_file 的 required: false 需要 Compose v2.24+
+
+
+def test_bind_mount_directories_exist_in_repo():
+    """bind mount 的宿主目录若不存在，Docker 会以 root 创建，uid 1000 的容器随后无法写入（Linux 宿主机）。"""
+    tracked = subprocess.run(["git", "ls-files", "data/.gitkeep", "logs/.gitkeep"], cwd=PROJECT_ROOT,
+                             capture_output=True, text=True, check=True).stdout.split()
+    assert sorted(tracked) == ["data/.gitkeep", "logs/.gitkeep"]
+    ignored = subprocess.run(["git", "check-ignore", "logs/security_audit.jsonl"], cwd=PROJECT_ROOT,
+                             capture_output=True, text=True, check=False)
+    assert ignored.returncode == 0  # 日志内容仍不入库
 
 
 def test_services_run_as_configurable_non_root_user():

@@ -103,9 +103,11 @@ def create_app(
         llm_ok = p.llm is not None
         if not llm_ok:
             _logger.warning("健康检查：LLM 不可用：%s", p.llm_unavailable_reason)
+        audit_ok = p.qs.audit.check_writable()
         return {
-            "status": "ok" if db["ok"] and llm_ok else "degraded",
+            "status": "ok" if db["ok"] and llm_ok and audit_ok else "degraded",
             "db": db,
+            "audit_log": {"writable": audit_ok},
             "llm": {"configured": llm_ok, "model": p.default_model_name},
             "default_mode": get_settings().default_mode,
         }

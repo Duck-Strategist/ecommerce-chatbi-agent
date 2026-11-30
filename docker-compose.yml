@@ -2,13 +2,21 @@
 #   UI   http://localhost:8501
 #   API  http://localhost:8000/api/health
 #
+# 需要 Docker Compose v2.24 及以上（env_file 的 required: false 写法）；`docker compose version` 可查看。
+#
 # - init：一次性造数，./data 可写；库与标准答案完整时秒级跳过。需要重建时：
 #     docker compose run --rm init python scripts/generate_data.py --force
-# - api ：./data 只读挂载（物理只读的第三层，与 mode=ro + query_only 叠加），./logs 可写（安全审计日志落盘）
+# - api ：./data 只读挂载（物理只读的第三层，与 mode=ro + query_only 叠加），./logs 可写（安全审计日志落盘）；
+#         健康检查要求数据库可用、query_only 自检通过、审计日志可写，否则 ui 不会启动
 # - ui  ：纯 HTTP 客户端，只访问 api
 #
 # LLM Key 从项目根目录 .env 读取（模板见 .env.example，不会进入镜像）；未配置时 API 以降级模式启动。
-# Linux 宿主机上若 ./data、./logs 归属与容器用户不一致，可设置 CHATBI_UID / CHATBI_GID 为当前用户（id -u / id -g）。
+#
+# 端口默认只绑定本机回环地址（API 无鉴权，暴露到局域网会被他人调用、消耗 LLM 额度）；
+# 确需局域网访问时设置 CHATBI_BIND_ADDR=0.0.0.0。
+#
+# Linux 宿主机：容器默认以 uid 1000 运行，./data、./logs 须对该用户可写。宿主用户不是 1000 时：
+#     CHATBI_UID=$(id -u) CHATBI_GID=$(id -g) docker compose up --build
 # CHATBI_DATA_DIR / CHATBI_LOG_DIR 可把数据与日志目录指到别处（例如在干净目录里验收）。
 
 x-app: &app
@@ -38,12 +46,21 @@ services:
       - ${CHATBI_DATA_DIR:-./data}:/app/data:ro
       - ${CHATBI_LOG_DIR:-./logs}:/app/logs
     ports:
-      - "${CHATBI_API_PORT:-8000}:8000"
+      - "${CHATBI_BIND_ADDR:-127.0.0.1}:${CHATBI_API_PORT:-8000}:8000"
     depends_on:
       init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      # /api/health 在降级时也返回 200，必须解析 JSON：数据库、query_only、审计日志任一异常都判为不健康
+      # （LLM 未配置不算不健康：追问 / 拒答 / 安全拦截仍可用，问数请求会返回 LLM_UNAVAILABLE）
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import json, sys, urllib.request;
+          h = json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3));
+          sys.exit(0 if h['db'].get('ok') and h['db'].get('query_only_verified') and h['audit_log'].get('writable') else 1)
       interval: 10s
       timeout: 5s
       retries: 6
@@ -56,7 +73,7 @@ services:
     environment:
       API_BASE_URL: http://api:8000
     ports:
-      - "${CHATBI_UI_PORT:-8501}:8501"
+      - "${CHATBI_BIND_ADDR:-127.0.0.1}:${CHATBI_UI_PORT:-8501}:8501"
     depends_on:
       api:
         condition: service_healthy

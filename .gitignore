@@ -8,4 +8,5 @@ venv/
 .vscode/
 node_modules/
 data/ecommerce.db
-logs/
+logs/*
+!logs/.gitkeep

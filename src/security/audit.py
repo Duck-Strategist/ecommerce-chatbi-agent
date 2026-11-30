@@ -102,6 +102,19 @@ class SecurityAuditLog:
             _logger.error("安全审计日志写入失败（%s），事件降级输出：%s", exc, line)
         return event
 
+    def check_writable(self) -> bool:
+        """审计日志能否落盘（目录可建、文件可追加）。供 /api/health 与容器健康检查使用：
+        record() 写失败只会降级到 stderr，若不主动暴露，审计记录可能在服务「健康」时悄悄丢失。"""
+        try:
+            with self._lock:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                with self.path.open("a", encoding="utf-8"):
+                    pass
+            return True
+        except OSError as exc:
+            _logger.error("安全审计日志不可写（%s）：%s", exc, self.path)
+            return False
+
     def read_all(self) -> list[dict[str, Any]]:
         if not self.path.exists():
             return []

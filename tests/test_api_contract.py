@@ -305,9 +305,22 @@ def test_health_reports_db_and_llm(make_client, db_path):
     assert data["db"] == {"ok": True, "query_only_verified": True, "orders": data["db"]["orders"]}
     assert data["db"]["orders"] > 0
     assert data["llm"]["configured"] is True and data["status"] == "ok"
+    assert data["audit_log"] == {"writable": True}
     client2, _ = make_client(None, llm_none=True)
     degraded = client2.get("/api/health").json()
     assert degraded["status"] == "degraded" and degraded["llm"] == {"configured": False, "model": "deepseek-flash"}
+
+
+def test_health_reports_unwritable_audit_log(db_path, tmp_path):
+    """审计目录不可写时 record() 只降级到 stderr；健康检查必须把它暴露出来（容器 healthcheck 依赖此字段）。"""
+    blocker = tmp_path / "not_a_dir"
+    blocker.write_text("x", encoding="utf-8")  # 日志目录路径被普通文件占用 → mkdir 失败
+    audit = SecurityAuditLog(blocker / "logs")
+    pipeline = Pipeline(MockLLMClient({}), QueryService(db_path, audit=audit))
+    body = TestClient(create_app(pipeline)).get("/api/health").json()
+    assert body["audit_log"] == {"writable": False}
+    assert body["status"] == "degraded" and body["db"]["ok"] is True
+    assert str(blocker) not in json.dumps(body)
 
 
 def test_health_does_not_leak_paths_or_error_text(make_client, db_path, tmp_path, audit):

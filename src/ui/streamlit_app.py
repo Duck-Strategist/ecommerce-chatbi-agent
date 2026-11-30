@@ -95,7 +95,9 @@ with st.sidebar:
     else:
         db_ok = health.get("db", {}).get("ok")
         llm_ok = health.get("llm", {}).get("configured")
-        st.warning(f"后端降级 · 数据库 {'✓' if db_ok else '✗'} · LLM {'✓' if llm_ok else '✗'}")
+        audit_ok = health.get("audit_log", {}).get("writable", True)
+        st.warning(f"后端降级 · 数据库 {'✓' if db_ok else '✗'} · LLM {'✓' if llm_ok else '✗'}"
+                   f" · 审计日志 {'✓' if audit_ok else '✗'}")
     if st.button("🔄 重新连接", width="stretch"):
         refresh_backend_info()
         st.rerun()
