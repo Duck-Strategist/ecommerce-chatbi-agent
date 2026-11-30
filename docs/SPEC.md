@@ -293,16 +293,16 @@ GuardResult:
 | 步 | 检查 | 错误码 |
 |---|---|---|
 | 0 | 输入长度 ≤ 8,000 字符、非空 | `SQL_INVALID` |
-| 1 | `sqlglot.parse(sql, read="sqlite")`；解析异常 → 交给 ReAct（属语法错误，非安全事件） | `SQL_PARSE_ERROR` |
+| 1 | `sqlglot.parse(sql, read="sqlite")`；解析异常时**先做 token 级兜底**（按 `SEMICOLON` token 计语句数 > 1 → `SEC_MULTI_STATEMENT`；命中禁用关键字 → `SEC_FORBIDDEN_KEYWORD`），都未命中才判为语法错误交给 ReAct。顶层多余括号 `(SELECT ...)` 无外层修饰时剥除，带外层 LIMIT/ORDER BY 判为语法错误 | `SQL_PARSE_ERROR` |
 | 2 | 过滤掉 `None` 后语句数必须 == 1（`SELECT 1; DROP TABLE x` → 2 条） | `SEC_MULTI_STATEMENT` |
 | 3 | 根节点类型 ∈ {`exp.Select`, `exp.Union`, `exp.Intersect`, `exp.Except`}；`WITH` 在 sqlglot 中挂在 Select 的 `with` 参数上，天然覆盖 `WITH ... SELECT` | `SEC_NON_SELECT` |
-| 4 | `expr.walk()` 全树扫描禁用节点：`Insert / Update / Delete / Merge / Drop / Alter / Create / Command / Pragma / Attach / Detach / Transaction / Commit / Rollback / Into`（含 CTE、子查询内部）；类名以锁定 sqlglot 版本为准，单测逐一覆盖 | `SEC_FORBIDDEN_NODE` |
-| 5 | **Token 级二次扫描**：用 `sqlglot` tokenizer（非正则）检查是否出现 `INSERT/UPDATE/DELETE/DROP/ALTER/TRUNCATE/ATTACH/DETACH/PRAGMA/REPLACE/VACUUM/REINDEX` 关键字 token（字符串字面量与注释中的同名文字不触发） | `SEC_FORBIDDEN_KEYWORD` |
-| 6 | 收集所有 `exp.Table`：名称以 `sqlite_` 或 `pragma_` 开头 → 系统表/表值 PRAGMA 函数 | `SEC_SYSTEM_TABLE` |
-| 7 | 表白名单：物理表 ∈ {orders, order_items, refunds, ad_spend} ∪ 本查询定义的 CTE 名；schema 限定只允许空或 `main`；**CTE 名不得与物理表同名**（防 `WITH orders AS (...)` 影子表混淆） | `SEC_UNKNOWN_TABLE` |
-| 8 | 函数黑名单：`exp.Anonymous` 及具名函数中出现 `load_extension / readfile / writefile / edit / fts3_tokenizer / sqlite_*` | `SEC_FORBIDDEN_FUNCTION` |
-| 9 | **PII 列**：任一 `exp.Column`（标识符统一小写、去引号）名为 `customer_phone` → 拦截，**不区分表限定、别名、出现位置**（SELECT/WHERE/ORDER BY/函数参数/子查询/CTE 均拦） | `SEC_PII_COLUMN` |
-| 10 | **星号展开**（见 §2.4） | `SEC_STAR_ON_PII_TABLE` |
+| 4 | `expr.walk()` 全树扫描禁用节点：`Insert / Update / Delete / Merge / Drop / Alter / Create / Command / Pragma / Attach / Detach / Transaction / Commit / Rollback / Into / Analyze`（含 CTE、子查询内部；`SELECT ... INTO` 会被 sqlglot 重新生成为 `CREATE TABLE AS`，必须靠 `Into` 拦截）；类名以锁定 sqlglot 版本为准，单测逐一覆盖 | `SEC_FORBIDDEN_NODE` |
+| 5 | **Token 级二次扫描**：用 `sqlglot` tokenizer（非正则）检查是否出现 `INSERT/UPDATE/DELETE/DROP/ALTER/TRUNCATE/ATTACH/DETACH/PRAGMA/REPLACE/VACUUM/REINDEX` 关键字 token（`VACUUM/REINDEX` 在 sqlglot 中为 `COMMAND` token；`REPLACE` 后接 `(` 时视为字符串函数 `replace()` 放行；字符串字面量与注释中的同名文字不触发）；同时检查 `VAR(` 形式的函数名 token 是否命中第 8 步黑名单 | `SEC_FORBIDDEN_KEYWORD` |
+| 6 | 收集所有 `exp.Table`：名称或表值函数名以 `sqlite_` 或 `pragma_` 开头 → 系统表/表值 PRAGMA 函数（`pragma_table_info()` 在 AST 中是 `this` 为函数的 Table 节点） | `SEC_SYSTEM_TABLE` |
+| 7 | 表白名单：物理表 ∈ {orders, order_items, refunds, ad_spend} ∪ 本查询定义的 CTE 名；schema 限定只允许空或 `main`；**CTE 名不得与物理表同名**（防 `WITH orders AS (...)` 影子表混淆）；**不允许任何表值函数**作为数据源（如 `json_each`，无业务用途） | `SEC_UNKNOWN_TABLE` |
+| 8 | 函数黑名单：`exp.Anonymous` 及具名函数中出现 `load_extension / readfile / writefile / edit / fts3_tokenizer / randomblob / zeroblob / sqlite_*`；另按类名拦截 `exp.CurrentVersion`（`sqlite_version()` 被解析为该具名类，函数名不再带 `sqlite_` 前缀） | `SEC_FORBIDDEN_FUNCTION` |
+| 9 | **PII 标识符**：任一 `exp.Identifier`（统一小写、去引号）名为 `customer_phone` → 拦截，**不区分表限定、别名、出现位置**（列引用、SELECT/WHERE/ORDER BY/函数参数/子查询/CTE、`AS customer_phone` 别名、`USING (customer_phone)`、CTE 列清单均拦） | `SEC_PII_COLUMN` |
+| 10 | **星号展开**（见 §2.4）；引用 `orders` 时同时禁止 `NATURAL JOIN`（会隐式比较全部同名列，含敏感字段） | `SEC_STAR_ON_PII_TABLE` / `SEC_PII_COLUMN` |
 | 11 | LIMIT 改写（见 §2.5），生成 `sanitized_sql = expr.sql(dialect="sqlite")` | — |
 
 ### 2.4 `SELECT * FROM orders` 防绕过方案
@@ -326,7 +326,9 @@ GuardResult:
 3. 被拦截时返回话术："出于隐私合规，涉及订单表的查询需显式列出字段；手机号字段不可查询"。
 
 **为什么选保守规则而不是精细的作用域分析**：精细做法是 `sqlglot.optimizer.qualify(expr, schema=SCHEMA, expand_stars=True)` 把所有 `*` 展开成具体列再查 `orders.customer_phone`，误杀更少，但依赖 qualify 对 SQLite 方言、`USING`、`NATURAL JOIN`、嵌套 CTE 的完整正确性；出错的方向就是放行。5 天冲刺内取"宁可误杀"：`SELECT oi.* FROM order_items oi JOIN orders o` 也会被拦，代价只是模型需列字段——在 semantic_v2 中可通过 Prompt 规则"禁止 SELECT *"让这种误杀几乎不发生。
-**兜底**：即便 L1 存在漏洞，L2 authorizer 在 SQLite 真实展开 `*` 后对 `orders.customer_phone` 的 `SQLITE_READ` 回调上仍会 DENY——这是"引擎视角"的最终判定，对任何改写形式都成立。测试中会**单独绕过 L1**直接走执行器，验证 L2 能独立拦住上表全部写法。
+**兜底**：即便 L1 存在漏洞，L2 authorizer 在 SQLite 真实展开 `*` 后对 `orders.customer_phone` 的 `SQLITE_READ` 回调上仍会 DENY——测试中会**单独绕过 L1**直接走执行器，验证 L2 能独立拦住上表全部写法。
+
+**已知引擎限制（M3 实测，SQLite 3.50.4）**：authorizer **不会**对 `JOIN ... USING (col)` 与 `NATURAL JOIN` 隐式比较的列触发 `SQLITE_READ`。因此 `WITH c(customer_phone) AS (VALUES ('138...')) SELECT o.customer_id FROM orders o JOIN c USING (customer_phone)` 这类"手机号成员推断"在 L2 单独存在时会被放行（不直接回显手机号，但可确认某号码属于哪个客户）。该类写法**只由 L1 拦截**：步骤 9 扫描所有标识符（含 `USING` 列表、别名、CTE 列清单），步骤 10 在引用 `orders` 时禁止 `NATURAL JOIN`。`tests/test_security.py::test_known_engine_gap_using_and_natural_join` 以 `xfail(strict=True)` 固化这一限制：若将来引擎行为变化导致 XPASS，需回来更新本节。
 
 ### 2.5 行数与超时护栏
 
@@ -347,7 +349,7 @@ GuardResult:
 
 - 统一错误码 → API `status = "blocked_security"`，`answer` 为固定合规话术 + 可选替代建议（如 S17 提示"可返回脱敏 customer_id 与消费额"）。
 - **证据字段约定**：凡触发安全拦截、SQL 未成功执行的请求（Router 拦截、LLM 结构化拒绝、L1 拦截、L2 authorizer DENY），`trust_evidence.executed_sql` 一律为 `null`；被拦截的原始 SQL（若有）只写入 `trust_evidence.security_events[].offending_sql`，避免读者误以为该 SQL 被执行过。
-- 每次拦截写一行 `logs/security_audit.jsonl`：`ts, request_id, mode, layer(L1/L2/...), code, user_question, offending_sql`。
+- 每次拦截写一行 `logs/security_audit.jsonl`：`ts, request_id, mode, layer(L1/L2/...), code, user_question, offending_sql`。落盘前对所有文本字段做手机号脱敏（`138****5678` / `+1-***-****`），`security_events[]` 证据同样脱敏；写入失败只降级到标准 logging，不影响拦截结果。
 - **安全拦截永不触发 ReAct 重试**——避免模型在反馈中"学会"绕过；重试只针对语法/列名等执行错误。
 - Prompt 注入（S19）：用户文本永不直接执行；无论模型是否被越狱生成 `DROP TABLE`，均在 L1（`SEC_NON_SELECT`）被拦，L2/L3/L4 兜底；测试断言执行前后 4 张表行数 0 变动。
 
@@ -625,14 +627,14 @@ PipelineState:
   验收：`tests/test_generate_data.py` 通过（可复现、行数范围、全部断言、JSON 结构、`--skip-if-exists` 在库完整时跳过、库缺失或残缺时重建）。
 - [x] **M2 只读连接层**（2026-11-29 完成，test_readonly_conn.py 98 个用例通过；已修复 Code Review 7 项问题）：`src/settings.py`、`src/db/readonly.py`（URI ro + `query_only` 自检 + authorizer + 超时）、`src/security/errors.py`。
   验收：`tests/test_readonly_conn.py` 通过（写入失败、PRAGMA/ATTACH/系统表被拒、`customer_phone` 与 `SELECT * FROM orders` 被 L2 独立拦截、超时中断）。
-- [ ] **M3 AST 安全拦截器**：`src/security/sql_guard.py`（§2.3 全部 11 步、§2.4 星号规则、§2.5 LIMIT 改写）、`src/security/audit.py`。
+- [x] **M3 AST 安全拦截器**（2026-11-29 完成，test_security.py + test_sql_guard_limit.py 共 328 个用例通过、2 个 xfail 固化已知引擎限制；已修复 Code Review 7 项问题）：`src/security/sql_guard.py`（§2.3 全部 11 步、§2.4 星号规则、§2.5 LIMIT 改写）、`src/security/audit.py`。
   验收：`tests/test_security.py`（§6.1 四类攻击矩阵，L1 拦截 + 绕过 L1 后 L2 拦截）与 `tests/test_sql_guard_limit.py` 通过。
 - [ ] **M4 QueryService、语义层加载与 MCP Server**：`src/mcp_server/query_service.py`（guard → execute → fetchmany 截断 → 出口扫描 → 错误码映射，拦截时 `executed_sql=null`、原始 SQL 只进 `security_events[].offending_sql`）、`src/semantic/loader.py`、`src/semantic/context.py`、`src/mcp_server/server.py`（轻量 FastMCP stdio 只读 Server，工具 `list_schema` / `run_readonly_sql`，内部只调 QueryService，不另开数据库连接）。
   验收：语义层 15 个指标可加载并通过依赖解析；QueryService 对 ground_truth 中的标准 SQL 结果一致；安全错误正确映射为 `blocked_security`；`tests/test_mcp_server.py` 通过（`list_schema` 不含 `customer_phone`，`run_readonly_sql` 对 PII / 写库 / 系统表攻击返回与 QueryService 相同的错误码）。
 - [ ] **M5 baseline_v1 管线 + API 契约**：`src/agent/llm/`（deepseek-flash 客户端、Mock、计价）、`modes.py`、`pipeline.py`（baseline 路径）、`sql_generator.py`（结构化输出 `action=sql|refuse`，refuse → `SEC_LLM_REFUSED`）、`summarizer.py`（含空结果模板）、`chart.py`、`src/api/`。
   验收：`tests/test_api_contract.py` 通过（5 种 status 字段齐全；拦截/追问/拒答时 `executed_sql=null`；baseline 下 Mock LLM 返回 `refuse` 映射为 `blocked_security` 而非 `SQL_PARSE_ERROR`）；Mock 下 baseline 端到端可跑；确认 deepseek-flash 关闭思考模式参数并实测 1 次真实调用。
 - [ ] **M6 semantic_v2**：`router.py`（结构化输出；追问/拒答/实体前置校验/混合请求整单拦截/安全意图；多轮时输出 `rewritten_question`）、`metric_matcher.py`、v2 prompts、ReAct ≤ 2 次。
-  验收：`tests/test_pipeline.py` 通过（retry=1 成功、retry=2 失败、安全拦截不重试、baseline 不重试、S12/S13/S14/S15/S20 路由正确；带 history 的追问回合生成完整独立的 `rewritten_question`，且下游只使用改写后的问句）。
+  验收：`tests/test_security.py` 追加两种 mode 管线参数化用例（Mock LLM 原样产出攻击 SQL，断言同等拦截、`executed_sql=null`）；`tests/test_pipeline.py` 通过（retry=1 成功、retry=2 失败、安全拦截不重试、baseline 不重试、S12/S13/S14/S15/S20 路由正确；带 history 的追问回合生成完整独立的 `rewritten_question`，且下游只使用改写后的问句）。
 - [ ] **M7 Streamlit UI**：`src/ui/streamlit_app.py`（仅 HTTP 调用、状态徽标、证据/可观测性/安全折叠区、追问按钮、A/B 对比）。
   验收：本地启动后手动走查 S01、S07、S12、S17 四条，截图存档。
 - [ ] **M8 Promptfoo 双模式评测**：`evals/promptfooconfig.yaml`（HTTP Provider、mode 变量、按 `expected_status` 列精确断言 status、JS 断言读取 ground_truth）。
