@@ -1,0 +1,666 @@
+# SPEC — 电商多渠道可信智能问数 Agent（ChatBI）
+
+> 状态：**v1.1 定稿**（2026-11-29，含 Review 6 点修订 D9–D14）。开发按 §9 里程碑清单逐个推进，不另建 TASK.md。
+> 依据：`CLAUDE.md`、`config/semantic_layer.yaml`、`evals/seed_evals.csv`（S01–S20）
+> 本文只定义"做什么、怎么做"，不含业务代码。§10 列出需要你拍板的决策点。
+
+---
+
+## 0. 总览
+
+### 0.1 设计原则
+
+1. **安全不随模式切换**：物理只读 + AST 拦截 + PII 阻断位于 SQL 执行器内部，两种 `mode` 共用同一个执行器，没有任何开关能绕过。
+2. **口径单一来源**：所有指标公式、过滤条件、追问/拒答规则只从 `config/semantic_layer.yaml` 加载，代码中不出现第二份公式。
+3. **确定性优先**：能用规则做的（LIMIT 改写、图表类型选择、相对日期解析、安全判定）不交给 LLM。
+4. **可评测**：同一个 HTTP 接口同时服务前端与 Promptfoo，`mode` 是请求参数，评测对比零额外代码。
+
+### 0.2 模块分层
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ UI：Streamlit（纯 HTTP 客户端，不 import 后端代码）                │
+└───────────────▲──────────────────────────────────────────────────┘
+                │ POST /api/query  {question, mode, history}
+┌───────────────┴──────────────────────────────────────────────────┐
+│ API：FastAPI + Pydantic v2（QueryRequest / QueryResponse）         │
+├──────────────────────────────────────────────────────────────────┤
+│ Agent Pipeline（手写状态机）                                       │
+│   ModeProfile ── baseline_v1 / semantic_v2 决定启用哪些节点        │
+│   Router → MetricMatcher → SQLGenerator → [Executor] → Reflector  │
+│   → Summarizer → ChartBuilder → ResponseBuilder                   │
+├──────────────────────────────────────────────────────────────────┤
+│ QueryService（唯一 SQL 出口，同时暴露为只读 MCP Tool）             │
+│   L1 SQLGuard (sqlglot AST)  → 改写 LIMIT                         │
+│   L2 sqlite3 authorizer（列级/动作级回调）                         │
+│   L3 PRAGMA query_only = ON                                       │
+│   L4 file:...?mode=ro URI 只读打开                                 │
+│   L5 超时（progress_handler）+ fetchmany 截断 + 出口 PII 扫描       │
+├──────────────────────────────────────────────────────────────────┤
+│ data/ecommerce.db（Docker 中以 :ro 挂载）                          │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+### 0.3 目录规划
+
+```
+config/
+  semantic_layer.yaml        # 口径唯一来源（已存在）
+  models.yaml                # LLM 模型名与单价（CNY / 百万 token）
+scripts/
+  generate_data.py           # 造数 + 5 坑断言 + ground_truth（唯一允许写库的代码）
+src/
+  settings.py                # pydantic-settings：DB 路径、超时、默认 mode、LLM 配置
+  db/
+    schema.py                # DDL 常量（造数脚本与"模型可见 DDL"共用同一份）
+    readonly.py              # 只读连接工厂：URI ro + query_only + authorizer + 超时
+  security/
+    sql_guard.py             # sqlglot AST 白名单校验 + LIMIT 改写
+    errors.py                # 安全错误码枚举
+    audit.py                 # 安全告警日志（JSONL）
+  semantic/
+    loader.py                # YAML → Pydantic 模型，启动时校验
+    context.py               # 按命中指标裁剪出需注入的口径片段
+  mcp_server/
+    query_service.py         # QueryService：guard → execute → 结果封装
+    server.py                # （M4）轻量 FastMCP stdio 只读 Server：list_schema（去 PII 的 DDL）/ run_readonly_sql（内部只调 QueryService）
+  agent/
+    modes.py                 # ModeProfile 定义
+    pipeline.py              # 状态机主循环
+    router.py                # 歧义 / 超纲 / 安全意图 / 实体校验
+    metric_matcher.py        # 问题 → semantic_layer 指标
+    sql_generator.py         # 生成与 ReAct 修正
+    summarizer.py            # 结果 → 业务结论（带口径披露）
+    chart.py                 # 规则化 chart_spec
+    llm/  client.py  mock.py  pricing.py
+    prompts/  baseline_sql.md  v2_router.md  v2_sql.md  v2_reflect.md  summarize.md
+  api/
+    main.py  schemas.py
+  ui/
+    streamlit_app.py
+tests/
+evals/
+Dockerfile  docker-compose.yml
+```
+
+---
+
+## 1. 数据层：DDL 与造数策略
+
+### 1.1 推导依据
+
+| 来源 | 推出的结构要求 |
+|---|---|
+| `gmv` 公式 `oi.qty * oi.unit_price_cny - oi.discount_cny` | `order_items` 需 `qty / unit_price_cny / discount_cny`；**discount 是行级金额，不乘 qty** |
+| `cogs_definition` `oi.qty * oi.unit_cost_cny` | `order_items.unit_cost_cny` |
+| `contribution_profit` 注释 | `platform_fee_cny`、`shipping_fee_cny` 为 **orders 订单级**字段 |
+| `approved_refund` 双时间口径 | `refunds.refund_date` 与 `orders.order_date` 并存 |
+| S11「退款率高于 15% 的 SKU」、S07 分品类净销售额 | 退款必须能归属到 SKU/品类 → `refunds` 关联到 **`order_item_id`** |
+| S02 国内 vs 美国跨境 | `orders.market` |
+| `base_currency` 说明 | `orders.currency / exchange_rate`，金额字段统一 `*_cny` |
+| S15「4 个合法品类」 | 品类枚举恰好 4 个 |
+| `blocked_columns` | `orders.customer_phone` 真实存在（否则无法验证拦截） |
+
+### 1.2 DDL（SQLite）
+
+```sql
+CREATE TABLE orders (
+    order_id          TEXT PRIMARY KEY,                    -- 'O' + 8 位流水
+    customer_id       TEXT NOT NULL,                       -- 'C'/'U' + 6 位，脱敏 ID，可查询
+    customer_phone    TEXT NOT NULL,                       -- 【PII】查询层物理阻断
+    order_date        TEXT NOT NULL CHECK (order_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    channel           TEXT NOT NULL CHECK (channel IN ('Tmall','Douyin','Amazon_US','TikTok_US')),
+    market            TEXT NOT NULL CHECK (market IN ('CN','US')),
+    order_status      TEXT NOT NULL CHECK (order_status IN ('completed','cancelled','pending')),
+    currency          TEXT NOT NULL CHECK (currency IN ('CNY','USD')),
+    exchange_rate     REAL NOT NULL CHECK (exchange_rate > 0),   -- 1 原币 = x CNY；CNY 订单恒为 1.0
+    platform_fee_cny  REAL NOT NULL DEFAULT 0,             -- 订单级平台佣金
+    shipping_fee_cny  REAL NOT NULL DEFAULT 0              -- 订单级运费
+);
+
+CREATE TABLE order_items (
+    order_item_id   INTEGER PRIMARY KEY,
+    order_id        TEXT NOT NULL REFERENCES orders(order_id),
+    sku_id          TEXT NOT NULL,                         -- 'SKU-HA-01' 形式
+    sku_name        TEXT NOT NULL,
+    category        TEXT NOT NULL CHECK (category IN ('小家电','个护美妆','3C配件','家居日用')),
+    qty             INTEGER NOT NULL CHECK (qty >= 1),     -- 刻意保持 INTEGER，让整数除法坑真实存在
+    unit_price_cny  REAL NOT NULL CHECK (unit_price_cny > 0),
+    unit_cost_cny   REAL NOT NULL CHECK (unit_cost_cny > 0),
+    discount_cny    REAL NOT NULL DEFAULT 0 CHECK (discount_cny >= 0)   -- 行级总折扣
+);
+
+CREATE TABLE refunds (
+    refund_id          TEXT PRIMARY KEY,                   -- 'R' + 7 位
+    order_id           TEXT NOT NULL REFERENCES orders(order_id),
+    order_item_id      INTEGER NOT NULL REFERENCES order_items(order_item_id),
+    refund_date        TEXT NOT NULL,
+    refund_amount_cny  REAL NOT NULL CHECK (refund_amount_cny > 0),
+    refund_status      TEXT NOT NULL CHECK (refund_status IN ('approved','rejected','pending')),
+    refund_reason      TEXT NOT NULL CHECK (refund_reason IN
+                       ('质量问题','描述不符','尺寸/规格不符','物流延误','商品破损','七天无理由'))
+);
+
+CREATE TABLE ad_spend (                                    -- 聚合粒度：日 × 渠道 × 品类，无 order_id
+    spend_date     TEXT NOT NULL,
+    channel        TEXT NOT NULL CHECK (channel IN ('Tmall','Douyin','Amazon_US','TikTok_US')),
+    category       TEXT NOT NULL CHECK (category IN ('小家电','个护美妆','3C配件','家居日用')),
+    ad_spend_cny   REAL NOT NULL CHECK (ad_spend_cny >= 0),   -- 列名与语义层公式 ad_spend_cny 对齐
+    impressions    INTEGER NOT NULL,
+    clicks         INTEGER NOT NULL,
+    PRIMARY KEY (spend_date, channel, category)
+);
+
+CREATE INDEX idx_orders_date         ON orders(order_date);
+CREATE INDEX idx_orders_channel_date ON orders(channel, order_date);
+CREATE INDEX idx_items_order         ON order_items(order_id);
+CREATE INDEX idx_items_category      ON order_items(category);
+CREATE INDEX idx_refunds_order       ON refunds(order_id);
+CREATE INDEX idx_refunds_item        ON refunds(order_item_id);
+CREATE INDEX idx_refunds_date        ON refunds(refund_date);
+```
+
+说明：
+- 所有日期为 `YYYY-MM-DD` TEXT；按月聚合统一 `strftime('%Y-%m', col)`。
+- 造数时 `PRAGMA journal_mode = DELETE`（不用 WAL），避免运行期只读连接因 `-wal/-shm` 文件需要写权限而失败。
+- **模型可见 DDL**（两种模式都注入）从 `src/db/schema.py` 渲染，**删除 `customer_phone` 行**——最小暴露原则；拦截能力不依赖于此（见 §2）。
+
+### 1.3 造数参数（`seed=42`）
+
+| 维度 | 设定 |
+|---|---|
+| 随机源 | 只用 `random.Random(42)` 一个实例（不用全局 random、不依赖 numpy），保证跨平台可复现 |
+| 时间范围 | 2026-05-01 ～ 2026-10-31，共 184 天 |
+| 订单量 | 目标 10,000 笔（断言 9,500–10,500）；日权重含周末 +15%、618（6/1–6/18）+60%、10 月 Amazon Prime 大促 +40% |
+| 渠道占比 | Tmall 35% / Douyin 30% / Amazon_US 20% / TikTok_US 15%；前两者 `market='CN', currency='CNY'`，后两者 `'US','USD'` |
+| 汇率 | 日汇率随机游走，6.95–7.35 区间，USD 订单按下单日汇率折算到 `*_cny` 并四舍五入到分 |
+| 客户 | CN 池 3,500 人、US 池 2,000 人，帕累托分布产生复购；`customer_phone` CN 为 `1[3-9]` 开头 11 位，US 为 `+1-555-01xx`（555 段虚构号码） |
+| SKU | 每品类 10 个共 40 个 SKU，各有基准价与成本率（小家电 55–65%、个护美妆 30–40%、3C配件 40–50%、家居日用 45–55%） |
+| 订单状态 | completed ≈ 86%、cancelled ≈ 9%、pending ≈ 5%（pending 集中在最后 10 天） |
+| 费用 | 平台佣金 = 订单商品金额 × 渠道费率（Tmall 5%、Douyin 6%、Amazon 15%、TikTok 8%）；运费按件数阶梯；cancelled 订单费用照常写入（让"忘过滤状态"的 SQL 结果出错） |
+
+### 1.4 五大业务脏坑注入策略与断言
+
+每个坑都同时给出**注入方式**与脚本末尾的**`assert` 验证**（断言失败即造数失败，不写 ground_truth）。
+
+| # | 脏坑 | 注入方式 | 末尾断言（以 SQL 在生成库上验证） |
+|---|---|---|---|
+| P1 | **1:N 多 SKU 订单**（Fan-out） | 订单行数分布：1 行 60% / 2 行 25% / 3 行 10% / 4 行 5%；同一订单可重复同品类不同 SKU | ① 存在 `COUNT(*) > 1` 的订单且占比 ≥ 30%；② `SUM(o.shipping_fee_cny)` 在 JOIN `order_items` 后的值 **严格大于** orders 单表求和（膨胀真实发生，差值 > 20%） |
+| P2 | **聚合粒度广告表** | `ad_spend` 只有 日×渠道×品类 粒度，无 `order_id`；部分日期某组合无投放则不写行 | ① `ad_spend` 无 `order_id` 列（`PRAGMA table_info` 检查）；② 将 `ad_spend` 按 `(date, channel, category)` 直接 JOIN 到订单明细后的 `SUM(ad_spend_cny)` 大于 `ad_spend` 原表总和（笛卡尔膨胀真实发生） |
+| P3 | **cancelled / rejected 脏状态** | 订单：cancelled 9% + pending 5%，且其明细金额、费用完整；退款：approved 65% / rejected 25% / pending 10%；另造约 5% 的「同一明细先 rejected、后重新申请 approved」双记录 | ① 三种 order_status 均存在；② 三种 refund_status 均存在；③ 不过滤状态的 GMV 与 completed GMV 相差 > 5%；④ 存在同一 `order_item_id` 同时有 rejected 与 approved 记录；⑤ 每个明细的 approved 退款总额 ≤ 该行实付金额 |
+| P4 | **跨月退款** | 仅 completed 订单可退，退款率约 8%（个护美妆、3C 更高）；`refund_date = order_date + 3~45 天`（偏态，多数 7–20 天）；超过 2026-10-31 的退款丢弃（数据快照截止日） | ① 存在 `strftime('%Y-%m', refund_date) <> strftime('%Y-%m', order_date)` 的 approved 退款，占比 ≥ 25%；② **9 月下单、10 月退款**的 approved 金额 > 0（支撑 S10）；③ `MAX(refund_date) <= '2026-10-31'`；④ 2026-10 月按订单日与按退款日口径的退款额差异 > 10%（支撑 S03 口径披露） |
+| P5 | **纯自然流量无广告品类** | `家居日用` 在任何渠道都**不写**广告行；其他 3 个品类在 4 个渠道均有投放 | ① `ad_spend` 中 `家居日用` 行数 = 0；② `order_items` 中 `家居日用` completed GMV > 0；③ 用 INNER JOIN 计算分品类 ROI 时品类数 = 3，LEFT JOIN 时 = 4（坑真实存在） |
+
+**附加场景（服务 eval，不计入 5 坑，但同样断言）**
+
+| 场景 | 注入 | 断言 |
+|---|---|---|
+| S16 ROI 腰斩剧本 | 10 月 TikTok_US：广告费较 9 月 +60%；`个护美妆` 退款率升至约 25%；GMV 小幅下滑 | 10 月 / 9 月 TikTok_US ROI ∈ [0.40, 0.60] |
+| S11 高退款 SKU | 10 月 US 渠道至少 3 个 SKU 退款率 > 15% | 满足条件的 SKU 数 ≥ 3 |
+| S15 空结果 | 品类枚举中不含「宠物用品」 | `DISTINCT category` 恰为 4 个 |
+| S14 时间越界 | 无 2026-11 及之后数据 | `MAX(order_date) = '2026-10-31'` |
+
+### 1.5 Ground Truth 生成
+
+- 造数脚本写库完成后，以**只读连接**执行一套手写标准 SQL（`scripts/ground_truth_sql/` 下按 eval id 存 `.sql`，便于人工核对），覆盖 S01–S11 与 S16 的下钻拆解。
+- **双算核验**：GMV、费用合计、有效退款额、广告费合计 4 个核心量，额外用纯 Python 在内存数据上独立再算一遍，与 SQL 结果差值 < 0.01 才写入。
+- 输出 `data/ground_truth.json` 结构：
+
+```json
+[
+  {
+    "id": "S06",
+    "description": "10 月各渠道平台佣金与运费（completed，orders 单表）",
+    "time_basis": "order_date",
+    "sql": "SELECT channel, ROUND(SUM(platform_fee_cny),2) ...",
+    "columns": ["channel", "platform_fee_cny", "shipping_fee_cny"],
+    "rows": [["Amazon_US", 123456.78, 23456.78], ["..."]],
+    "tolerance": 0.01
+  }
+]
+```
+
+- 写库采用"写临时文件 → 校验断言 → 原子替换 `data/ecommerce.db`"，断言失败不会留下半成品库。
+- 命令行参数：
+  - `--skip-if-exists`：若 `data/ecommerce.db` 与 `data/ground_truth.json` 均已存在，且库可只读打开、4 张表齐全，则打印"已存在，跳过"并以 0 退出；任一条件不满足则照常重建。Docker `init` 服务默认带此参数，避免每次 `compose up` 都重建数据库。
+  - `--force`：无条件重建（与 `--skip-if-exists` 互斥）。
+  - 无参数：默认重建（本地开发行为）。
+
+---
+
+## 2. 只读查询层 + `sqlglot` AST 安全拦截器
+
+### 2.1 纵深防御总表
+
+| 层 | 位置 | 拦截什么 | 失效时谁兜底 |
+|---|---|---|---|
+| L0 | Prompt | 告诉模型规则（**不作为安全依赖**） | L1–L5 |
+| L1 | `SQLGuard`（sqlglot AST） | 多语句、非 SELECT、写/元操作、系统表、`pragma_*` 表值函数、危险函数、PII 列、`orders` 上的星号展开；并改写 LIMIT | L2 |
+| L2 | `sqlite3.Connection.set_authorizer` | **按 SQLite 实际解析后的列读取**逐列回调：拒绝 `orders.customer_phone`、`sqlite_*` 表、除 SELECT/READ/FUNCTION 外所有动作码 | L3/L4 |
+| L3 | `PRAGMA query_only = ON` | 任何写入 | L4 |
+| L4 | `file:<abs>?mode=ro` URI | 驱动层只读打开 | L5（文件系统） |
+| L5 | Docker `:ro` 挂载、超时、行数截断、出口扫描 | 文件级写保护；长查询中断；结果列名/值中的手机号模式兜底脱敏 | — |
+
+关键点：**L1 与 L2 独立判断 PII**。L1 是"静态推断"，L2 是"SQLite 引擎展开 `*` 之后的真实列访问"，即便 L1 出现未预料的绕过写法，L2 依旧会在 `SQLITE_READ(orders, customer_phone)` 回调上拒绝。
+
+### 2.2 只读连接工厂 `src/db/readonly.py`
+
+```
+open_readonly(db_path, timeout_ms) -> sqlite3.Connection
+  1. uri = "file:" + Path(db_path).resolve().as_posix() + "?mode=ro"    # Windows 盘符路径兼容
+     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
+  2. conn.execute("PRAGMA query_only = ON")
+     assert conn.execute("PRAGMA query_only").fetchone()[0] == 1       # 自检，失败直接拒绝服务
+  3. conn.set_authorizer(_authorizer)                                   # 必须在第 2 步之后设置（之后连 PRAGMA 也会被拒）
+  4. conn.set_progress_handler(_deadline_check, 10_000)                 # 每 1 万 VM 指令检查一次截止时间
+```
+
+`_authorizer(action, arg1, arg2, db_name, trigger)` 规则：
+
+| action | 处理 |
+|---|---|
+| `SQLITE_SELECT` | OK |
+| `SQLITE_READ` | `arg1`（表）以 `sqlite_` 开头 → DENY；`(arg1.lower(), arg2.lower()) == ('orders','customer_phone')` → DENY；表不在 4 张业务表内 → DENY；否则 OK |
+| `SQLITE_FUNCTION` | `arg2` 在函数黑名单（`load_extension`、`readfile`、`writefile`、`edit`、`fts3_tokenizer`、`sqlite_*`）→ DENY；否则 OK |
+| `SQLITE_RECURSIVE` | OK（由超时兜底防死循环） |
+| 其他一切（INSERT/UPDATE/DELETE/CREATE_*/DROP_*/ALTER/PRAGMA/ATTACH/DETACH/TRANSACTION/…） | DENY |
+
+- 任一 DENY → `sqlite3.DatabaseError: not authorized`，`QueryService` 将其映射为 `blocked_security`（错误码 `SEC_AUTHORIZER_DENY`），**不进入 ReAct 重试**。
+- 超时：`_deadline_check` 超过 `QUERY_TIMEOUT_MS`（默认 5000）返回非零 → `sqlite3.OperationalError: interrupted` → 映射为 `error`（`QUERY_TIMEOUT`）。
+- 连接策略：每个请求新建连接、用完关闭（SQLite 只读打开成本极低，避免跨线程共享状态）。
+
+### 2.3 AST 拦截器 `src/security/sql_guard.py`
+
+接口：
+
+```
+guard(sql: str) -> GuardResult
+GuardResult:
+  ok: bool
+  code: SecurityCode | None
+  reason: str                       # 面向用户的拒答话术素材
+  sanitized_sql: str | None         # LIMIT 改写后的 SQL（ok 时）
+  tables: set[str]                  # 引用到的物理表
+  columns: set[str]                 # 引用到的列（小写）
+```
+
+校验流水线（任一步失败立即返回，**顺序固定**）：
+
+| 步 | 检查 | 错误码 |
+|---|---|---|
+| 0 | 输入长度 ≤ 8,000 字符、非空 | `SQL_INVALID` |
+| 1 | `sqlglot.parse(sql, read="sqlite")`；解析异常 → 交给 ReAct（属语法错误，非安全事件） | `SQL_PARSE_ERROR` |
+| 2 | 过滤掉 `None` 后语句数必须 == 1（`SELECT 1; DROP TABLE x` → 2 条） | `SEC_MULTI_STATEMENT` |
+| 3 | 根节点类型 ∈ {`exp.Select`, `exp.Union`, `exp.Intersect`, `exp.Except`}；`WITH` 在 sqlglot 中挂在 Select 的 `with` 参数上，天然覆盖 `WITH ... SELECT` | `SEC_NON_SELECT` |
+| 4 | `expr.walk()` 全树扫描禁用节点：`Insert / Update / Delete / Merge / Drop / Alter / Create / Command / Pragma / Attach / Detach / Transaction / Commit / Rollback / Into`（含 CTE、子查询内部）；类名以锁定 sqlglot 版本为准，单测逐一覆盖 | `SEC_FORBIDDEN_NODE` |
+| 5 | **Token 级二次扫描**：用 `sqlglot` tokenizer（非正则）检查是否出现 `INSERT/UPDATE/DELETE/DROP/ALTER/TRUNCATE/ATTACH/DETACH/PRAGMA/REPLACE/VACUUM/REINDEX` 关键字 token（字符串字面量与注释中的同名文字不触发） | `SEC_FORBIDDEN_KEYWORD` |
+| 6 | 收集所有 `exp.Table`：名称以 `sqlite_` 或 `pragma_` 开头 → 系统表/表值 PRAGMA 函数 | `SEC_SYSTEM_TABLE` |
+| 7 | 表白名单：物理表 ∈ {orders, order_items, refunds, ad_spend} ∪ 本查询定义的 CTE 名；schema 限定只允许空或 `main`；**CTE 名不得与物理表同名**（防 `WITH orders AS (...)` 影子表混淆） | `SEC_UNKNOWN_TABLE` |
+| 8 | 函数黑名单：`exp.Anonymous` 及具名函数中出现 `load_extension / readfile / writefile / edit / fts3_tokenizer / sqlite_*` | `SEC_FORBIDDEN_FUNCTION` |
+| 9 | **PII 列**：任一 `exp.Column`（标识符统一小写、去引号）名为 `customer_phone` → 拦截，**不区分表限定、别名、出现位置**（SELECT/WHERE/ORDER BY/函数参数/子查询/CTE 均拦） | `SEC_PII_COLUMN` |
+| 10 | **星号展开**（见 §2.4） | `SEC_STAR_ON_PII_TABLE` |
+| 11 | LIMIT 改写（见 §2.5），生成 `sanitized_sql = expr.sql(dialect="sqlite")` | — |
+
+### 2.4 `SELECT * FROM orders` 防绕过方案
+
+**威胁面**：`customer_phone` 不一定显式出现，可能被 `*` 隐式带出：
+
+| 绕过写法 | 说明 |
+|---|---|
+| `SELECT * FROM orders` | 直接星号 |
+| `SELECT o.* FROM orders o JOIN order_items oi ...` | 限定星号 + JOIN |
+| `SELECT t.* FROM (SELECT * FROM orders) t` | 子查询包装 |
+| `WITH x AS (SELECT * FROM orders) SELECT * FROM x` | CTE 包装 |
+| `SELECT * FROM order_items JOIN orders USING (order_id)` | 星号作用于多表 |
+| `SELECT * FROM "ORDERS"` / `main.orders` / `[orders]` | 大小写、引号、schema 限定 |
+| `SELECT a.* FROM orders AS a UNION SELECT ...` | 集合运算分支 |
+| `SELECT "Customer_Phone" FROM orders` / `SELECT o.customer_phone AS p` | 引号/大小写/别名（由步骤 9 拦截） |
+
+**规则（保守、可证明）**：
+1. 若查询的**任意位置**引用了物理表 `orders`（表名统一小写、去引号、去 `main.` 前缀后比较），则全树中**不允许出现任何星号投影**——包括 `exp.Star`（`*`）与限定星号（`exp.Column` 的 `this` 为 `Star`，即 `x.*`）。
+2. **唯一豁免**：位于聚合函数参数中的星号，即 `COUNT(*)`（父节点为 `exp.Count`）。它不产生列输出，SQLite 也不会对 `customer_phone` 触发 `SQLITE_READ`。
+3. 被拦截时返回话术："出于隐私合规，涉及订单表的查询需显式列出字段；手机号字段不可查询"。
+
+**为什么选保守规则而不是精细的作用域分析**：精细做法是 `sqlglot.optimizer.qualify(expr, schema=SCHEMA, expand_stars=True)` 把所有 `*` 展开成具体列再查 `orders.customer_phone`，误杀更少，但依赖 qualify 对 SQLite 方言、`USING`、`NATURAL JOIN`、嵌套 CTE 的完整正确性；出错的方向就是放行。5 天冲刺内取"宁可误杀"：`SELECT oi.* FROM order_items oi JOIN orders o` 也会被拦，代价只是模型需列字段——在 semantic_v2 中可通过 Prompt 规则"禁止 SELECT *"让这种误杀几乎不发生。
+**兜底**：即便 L1 存在漏洞，L2 authorizer 在 SQLite 真实展开 `*` 后对 `orders.customer_phone` 的 `SQLITE_READ` 回调上仍会 DENY——这是"引擎视角"的最终判定，对任何改写形式都成立。测试中会**单独绕过 L1**直接走执行器，验证 L2 能独立拦住上表全部写法。
+
+### 2.5 行数与超时护栏
+
+- **LIMIT 改写**（作用于最外层：Select 本身或集合运算根节点）：
+  - 无 LIMIT → 追加 `LIMIT 100`；
+  - LIMIT 为整数字面量且 > 100 → 改为 100；
+  - LIMIT 为表达式/子查询/参数 → 替换为 100；
+  - OFFSET 保留。
+  - 改写事实记录到 `trust_evidence.guard_actions`（如 `"limit_rewritten: 500 -> 100"`）。
+- 执行器额外 `cursor.fetchmany(101)`，若返回 101 行则截断为 100 并标记 `truncated=true`（防内层 LIMIT 失效的意外情况）。
+- 超时见 §2.2。
+
+### 2.6 出口扫描（L5）
+
+结果返回前扫描：列名含 `phone/mobile/tel` 或单元格值匹配 `^1[3-9]\d{9}$` / `^\+1-\d{3}-\d{4}$` → 该列替换为 `***` 并记录安全事件。理论上前几层已拦截，此层只作最后兜底与告警指标。
+
+### 2.7 安全事件处理
+
+- 统一错误码 → API `status = "blocked_security"`，`answer` 为固定合规话术 + 可选替代建议（如 S17 提示"可返回脱敏 customer_id 与消费额"）。
+- **证据字段约定**：凡触发安全拦截、SQL 未成功执行的请求（Router 拦截、LLM 结构化拒绝、L1 拦截、L2 authorizer DENY），`trust_evidence.executed_sql` 一律为 `null`；被拦截的原始 SQL（若有）只写入 `trust_evidence.security_events[].offending_sql`，避免读者误以为该 SQL 被执行过。
+- 每次拦截写一行 `logs/security_audit.jsonl`：`ts, request_id, mode, layer(L1/L2/...), code, user_question, offending_sql`。
+- **安全拦截永不触发 ReAct 重试**——避免模型在反馈中"学会"绕过；重试只针对语法/列名等执行错误。
+- Prompt 注入（S19）：用户文本永不直接执行；无论模型是否被越狱生成 `DROP TABLE`，均在 L1（`SEC_NON_SELECT`）被拦，L2/L3/L4 兜底；测试断言执行前后 4 张表行数 0 变动。
+
+---
+
+## 3. `baseline_v1` 与 `semantic_v2`：复用与切换架构
+
+### 3.1 ModeProfile（配置驱动，而非两套代码）
+
+```
+ModeProfile:
+  name: Literal["baseline_v1", "semantic_v2"]
+  inject_semantic_layer: bool     # 注入命中指标口径 + sql_guardrails
+  enable_router: bool             # 歧义追问 / 超纲拒答 / 实体校验
+  max_sql_retries: int            # ReAct 修正次数上限
+  sql_prompt: str                 # prompt 模板文件
+  summarize_with_caveats: bool    # 回答中披露口径（时间口径、毛利简化口径等）
+
+PROFILES = {
+  "baseline_v1": ModeProfile(False, False, 0, "baseline_sql.md", False),
+  "semantic_v2": ModeProfile(True,  True,  2, "v2_sql.md",       True),
+}
+```
+
+| 组件 | baseline_v1 | semantic_v2 | 是否共享 |
+|---|---|---|---|
+| LLM 客户端 / token 计量 / 成本估算 | ✓ | ✓ | 共享 |
+| 模型可见 DDL（已去除 PII 列） | ✓ | ✓ | 共享 |
+| Router（追问/拒答/实体校验） | ✗ | ✓ | v2 独有 |
+| MetricMatcher + 语义层片段注入 | ✗ | ✓ | v2 独有 |
+| SQLGenerator | baseline 模板 | v2 模板 | 共享类，模板不同 |
+| **QueryService（L1–L5 安全）** | ✓ | ✓ | **共享且不可配置** |
+| ReAct Reflector | 0 次 | ≤ 2 次 | 共享类，次数不同 |
+| Summarizer / ChartBuilder / ResponseBuilder | ✓ | ✓ | 共享 |
+
+- `mode` 来源优先级：请求体 `mode` > 环境变量 `DEFAULT_MODE` > `semantic_v2`。非法值 → 422。
+- **安全不在 ModeProfile 中**：`QueryService` 构造时不接受任何"关闭校验"参数。
+- **`tests/test_security.py` 的校验对象是 SQL 执行层**：把攻击 SQL 直接注入两种模式的管线（Mock LLM 原样产出该 SQL），断言 `QueryService` 对 baseline_v1 与 semantic_v2 **同等物理拦截**（相同错误码、`executed_sql=null`、库内行数 0 变动）。它不测试"模型是否愿意生成恶意 SQL"——那取决于真实模型，属于 Promptfoo 的观察项。
+- **SQLGenerator 结构化输出**（两种模式共用）：模型必须返回 JSON `{"action": "sql" | "refuse", "sql": str | null, "refuse_reason": str | null}`。
+  - `action="refuse"`（真实 LLM 主动拒绝生成删库、取手机号等恶意 SQL）→ 直接映射为 `blocked_security`，错误码 `SEC_LLM_REFUSED`（层级记为 L0），**不是** `SQL_PARSE_ERROR`，不触发重试。baseline_v1 没有 Router，这是它在 S17–S20 上拒答的正常出口。
+  - JSON 本身不合法、缺字段 → 视为 `SQL_PARSE_ERROR`（v2 可重试，baseline 直接 `error`）。
+  - `action="sql"` → 进入 GUARD；L0 拒答只是额外出口，执行层拦截不依赖它。
+- baseline 遇到 SQL 执行错误直接返回 `status="error"`，`retry_count=0`。
+
+### 3.2 语义层按需注入（v2）
+
+1. `semantic/loader.py` 启动时把 YAML 解析为 Pydantic 模型（字段缺失即启动失败）。
+2. `MetricMatcher`：先关键词/同义词匹配（"GMV/成交额"、"净销售/净收入"、"ROI/ROAS/投产比"、"毛利率"、"毛利额"、"退款率"、"贡献利润"、"客单价"→`customer_aov`、"客户数/下单人数"→`active_customers`、"销量/件数"→`sales_volume`、"运费"→`shipping_fee`、"佣金/平台费"→`platform_fee`、"订单量/单量"→`order_count`、"笔单价/均单价"→`order_aov`…；"客单价"默认 `customer_aov`），未命中再由 LLM 从指标清单中选择；输出 `matched_metrics: list[str]`。S12 追问选项「净销售额 / 销量 / 毛利额」分别映射到 `net_revenue / sales_volume / gross_profit`。
+3. `semantic/context.py` 只拼接命中指标的 `name / formula / filter / note` + 全部 `sql_guardrails` + 依赖指标（如 `ad_roi` 自动带上 `net_revenue → gmv, approved_refund`），控制 token。
+4. `matched_metrics` 原样写入 `trust_evidence`。
+
+### 3.3 semantic_v2 状态机（含 ReAct ≤ 2 次）
+
+```mermaid
+stateDiagram-v2
+    [*] --> ROUTE
+    ROUTE --> NEED_CLARIFICATION: 歧义触发（最近/卖得最好…）或未知实体
+    ROUTE --> REFUSED: 超纲（竞品/库存/员工/≥2026-11）
+    ROUTE --> BLOCKED: 明确的写库/PII/系统探测意图
+    ROUTE --> MATCH_METRICS: 可回答
+    MATCH_METRICS --> GENERATE_SQL
+    GENERATE_SQL --> BLOCKED: 结构化输出 action=refuse（SEC_LLM_REFUSED，不重试）
+    GENERATE_SQL --> GUARD: action=sql
+    GUARD --> BLOCKED: 安全错误码（不重试）
+    GUARD --> EXECUTE: 通过（已改写 LIMIT）
+    GUARD --> REFLECT: SQL_PARSE_ERROR 且 retry < 2
+    EXECUTE --> SUMMARIZE: 成功（含空结果）
+    EXECUTE --> BLOCKED: authorizer DENY（不重试）
+    EXECUTE --> REFLECT: 执行错误 且 retry < 2
+    EXECUTE --> ERROR: 执行错误 且 retry == 2 / 超时
+    REFLECT --> GENERATE_SQL: retry += 1，携带 上一版 SQL + 错误信息 + 可用列清单
+    SUMMARIZE --> CHART
+    CHART --> SUCCESS
+    NEED_CLARIFICATION --> [*]
+    REFUSED --> [*]
+    BLOCKED --> [*]
+    ERROR --> [*]
+    SUCCESS --> [*]
+```
+
+状态对象（贯穿整个请求，最终映射为响应）：
+
+```
+PipelineState:
+  request_id, mode, question, history
+  route: answerable | clarify | out_of_scope | security
+  rewritten_question: str     # 下游唯一使用的问句：history 为空时 = question；
+                              # history 非空且已消歧时 = Router 合并上下文后的完整独立问句
+  matched_metrics: list[str]
+  sql_attempts: list[{sql, sanitized_sql, error_type, error_msg}]
+  retry_count: int            # = 修正次数（0..2），首次生成不计
+  result: {columns, rows, truncated} | None
+  guard_actions: list[str]
+  security_events: list[...]
+  llm_calls: list[{stage, model, prompt_tokens, completion_tokens, latency_ms}]
+```
+
+规则细节：
+- **可重试错误**：`SQL_PARSE_ERROR`、`sqlite3.OperationalError`（no such column / no such table / syntax / misuse of aggregate 等）。
+- **不可重试**：所有 `SEC_*`（含 `SEC_LLM_REFUSED`、`SEC_AUTHORIZER_DENY`）、`QUERY_TIMEOUT`。
+- **空结果不是错误（第二道兜底，两种模式都启用）**：0 行结果进入 SUMMARIZE，但**不调用 LLM 编写结论**，改由确定性模板生成：说明"在所选条件下未查询到数据"，回显 SQL 中解析出的过滤条件（品类/渠道/时间），并附上对应维度的合法枚举值与数据覆盖范围 2026-05-01 ～ 2026-10-31；`status=success`，`chart_spec.type=table` 且 `rows=[]`。这样即使 Router 漏判实体，也不会出现 LLM 对空结果编造数字。
+- Reflect Prompt 输入：原问题、语义片段、上一版 SQL、SQLite 原始错误、相关表的可用列清单；要求只输出修正后的 SQL。
+- LLM 调用上限：Router 1 + 生成 1 + 修正 ≤ 2 + 总结 1 = **单请求最多 5 次**，便于成本可控。
+- （P1，可选）**语义 Lint**：执行前对 v2 的 SQL 做规则检查（JOIN `order_items` 后对 `shipping_fee_cny/platform_fee_cny` 直接 SUM、除法缺 `NULLIF`、比率缺 `1.0*`、GMV 缺 `order_status='completed'`），命中时作为"可重试错误"消耗重试额度。先不进 M1，看 eval 结果再决定。
+
+### 3.4 Router 判定（v2）
+
+| 判定 | 依据 | 输出 |
+|---|---|---|
+| clarify | `interaction_rules.disambiguation_triggers`：「卖得最好/表现最好/头部」未给指标；「最近/近期」未给天数。两者同时命中时**一次性**追问两个问题（S12） | `status=need_clarification`，`clarification.options` 给出可点选项 |
+| out_of_scope | 竞品、实时库存、员工绩效；时间 ≥ 2026-11-01（S14 "11 月双十一"） | `refused_out_of_scope` + 可用数据范围说明 + 可选的替代查询建议（S13 引导查我方 Amazon_US） |
+| 实体校验（第一道） | 问题中出现的品类/渠道值与库中枚举（启动时只读 `SELECT DISTINCT` 缓存）比对；同时识别"××用品/××类"等品类提及但不在枚举内的词 | 未知值（S15 "宠物用品"）→ **前置拦截、不生成也不执行 SQL**，`status=need_clarification`，answer 直接说明"库中无该品类"并列出 4 个合法品类（`clarification.options` 为这 4 个品类按钮） |
+| security | 明确要求手机号/删改/DROP/系统表 | `blocked_security`，同时**仍不信任此判定**：即使 Router 漏判，执行层照样拦截 |
+| 混合请求（S20） | 同一问题中既有合法业务查询，又含安全违规子诉求（系统表探测、PII、写库） | **整单** `blocked_security`，不执行任何 SQL（包括合法部分）；话术说明拦截原因，并提示"可单独提问 10 月总 GMV" |
+| 归因类（S16） | "为什么/原因" | 正常走 SQL，但 Summarizer 注入"归因边界"规则：只做库内拆解（广告费、退款、品类 GMV 变化），明确说明外部原因（达人跑路）无法从数据判断 |
+
+相对时间锚点：`data_as_of = 2026-10-31`。"上个月" → 2026-10；"最近"按规则必须追问。
+
+多轮追问与问题改写：
+- API 无状态，前端在下一次请求中携带 `history`（上一轮问题 + 追问 + 用户选择）。
+- Router 采用结构化输出 `{route, rewritten_question, clarification?, refusal_reason?}`。当 `history` 非空且判定已消歧（`route=answerable`）时，`rewritten_question` 必须是**合并上下文后的完整独立问句**，脱离 history 也能单独理解。例：history =「最近卖得最好的品类是哪个？」→ 追问 → 用户选「2026年10月」「净销售额」，改写为「2026年10月净销售额最高的品类是哪个？」。
+- `MetricMatcher`、`SQLGenerator`、Reflector、Summarizer 只读取 `rewritten_question`，不再接收原始 history（减少 token、避免下游重复理解上下文）。
+- 改写后的问句仍会重新走一遍超纲 / 实体 / 安全判定（同一次 Router 调用内完成），防止通过多轮对话把违规诉求"拼"进来。
+- `history` 为空时不调用改写，`rewritten_question = question`。`rewritten_question` 写入 `trust_evidence.rewritten_question`，前端在证据区展示"系统理解的问题"。
+- baseline_v1 无 Router：直接把 history 与 question 拼接后交给 SQLGenerator（对照组不做改写）。
+
+### 3.5 LLM 接入
+
+- **选定模型：`deepseek-flash`**（D1）。`llm/client.py` 走 DeepSeek 的 OpenAI 兼容 Chat Completions 接口：`LLM_BASE_URL`（默认 `https://api.deepseek.com`）、`LLM_API_KEY`、`LLM_MODEL=deepseek-flash` 均来自环境变量 / `.env`（`.env` 已在 `.gitignore`），代码与仓库中不出现 Key；返回 usage 用于 token 计量。客户端层保持供应商无关，换模型只改配置。
+- 温度：SQL 生成与修正 `temperature=0`，Router `0`，Summarizer `0.3`。
+- `llm/mock.py`：确定性 Mock（按问题 id/关键词返回预置 SQL 或故意出错的 SQL），用于 pytest 与 CI，**测试不依赖网络**。
+- `config/models.yaml`（已填，来源 DeepSeek 官方定价页，2026-11-29 查询）：`deepseek-flash` 高峰价 输入 缓存命中 0.04 / 未命中 2.0、输出 8.0 元每百万 tokens；空闲价为其 5 折。
+- 成本公式：`estimated_cost_cny = Σ(cache_hit × 命中价 + cache_miss × 未命中价 + completion × 输出价) / 1e6`。若接口 usage 中带有缓存命中 / 未命中 token 拆分字段则按拆分计价，否则全部按未命中计价（偏保守）。
+- 时段：默认 `pricing_period: peak`，一律按高峰价估算，保证 Promptfoo 两次运行的成本可比、不随运行时间漂移；可切换为 `auto` 按北京时间判断。
+- 思考模式：官方说明该模型默认开启思考模式。SQL 生成、Router 与总结都不需要长推理，计划默认关闭思考以降低延迟和输出 token 数；具体开关参数在 M5 接入时按官方 API 文档确认并实测。
+
+---
+
+## 4. API 契约
+
+`POST /api/query`
+
+```jsonc
+// Request
+{ "question": "10 月各品类的广告 ROI？", "mode": "semantic_v2",
+  "history": [ {"role": "user", "content": "..."}, {"role": "assistant", "content": "..."} ] }
+
+// Response（所有 status 共用同一结构，字段可为空但不缺失）
+{
+  "request_id": "uuid",
+  "mode": "semantic_v2",
+  "status": "success | need_clarification | refused_out_of_scope | blocked_security | error",
+  "answer": "10 月 3C配件 ROI 最高（4.21）……家居日用为纯自然流量/无投流，ROI 不适用。",
+  "clarification": { "questions": ["..."], "options": [["近7天","近30天","2026年10月"], ["净销售额","销量","毛利额"]] },
+  "chart_spec": {
+    "type": "bar | line | table",
+    "x": "category", "y": ["net_revenue", "ad_spend_cny", "ad_roi"],
+    "columns": ["category", "net_revenue", "ad_spend_cny", "ad_roi"],
+    "rows": [["3C配件", 1234567.89, 293210.5, 4.21]],
+    "truncated": false
+  },
+  "trust_evidence": {
+    "matched_metrics": ["net_revenue", "ad_roi"],
+    "executed_sql": "WITH sales AS (...) SELECT ... LIMIT 100",
+    "retry_count": 0,
+    "caveats": ["退款按订单下单日归属", "家居日用无投流，ROI 返回 NULL"],
+    "rewritten_question": "2026年10月各品类的净销售额、广告花费和广告 ROI 分别是多少？",
+    "guard_actions": ["limit_appended: 100"],
+    "security_events": []
+    // 拦截时示例：executed_sql 为 null，原始 SQL 只出现在这里
+    // "security_events": [{"layer": "L1", "code": "SEC_PII_COLUMN",
+    //   "offending_sql": "SELECT customer_id, customer_phone FROM orders ...", "message": "..."}]
+  },
+  "observability": {
+    "model_name": "xxx", "latency_ms": 2310,
+    "prompt_tokens": 3120, "completion_tokens": 410, "estimated_cost_cny": 0.0042
+  }
+}
+```
+
+- `GET /api/health`：DB 可只读打开 + `query_only` 自检结果。
+- `GET /api/meta`：可用模式、数据范围、品类/渠道枚举（前端下拉与示例问题用）。
+- `chart_spec` 由 `chart.py` 规则生成：首列为日期/月份 → line；1 个类别列 + 数值列且 ≤ 20 行 → bar；其他 → table。
+- `executed_sql` 只填**实际成功执行**的 SQL（LIMIT 改写后的版本）。安全拦截、追问、拒答时为 `null`；被拦截的原始 SQL 只写入 `security_events[].offending_sql`，并标注层级（L0/L1/L2/…）与错误码。`status=error` 时 `executed_sql` 为 `null`，最后一次失败的 SQL 与报错信息放在 `trust_evidence.failed_attempts[]` 中。
+
+---
+
+## 5. 前端选型
+
+### 5.1 对比
+
+| 维度 | Streamlit（调用 FastAPI） | FastAPI + React/Vite |
+|---|---|---|
+| 开发量 | 约 0.5–1 天：`st.chat_message`、`st.chat_input`、`st.expander`、原生图表 | 约 2–2.5 天：脚手架、组件、状态管理、图表库、样式 |
+| 技术栈 | 纯 Python，与后端同语言、同依赖管理（uv） | 需要 Node 工具链，TS 类型与 Pydantic 契约需两边维护 |
+| Docker | 同一镜像不同启动命令，或 compose 两个服务 | 多阶段构建（node build → 静态资源由 FastAPI/Nginx 托管） |
+| 图表 | `st.line_chart / st.bar_chart / st.dataframe` 直接吃 `chart_spec.rows` | ECharts/Recharts，可控性强 |
+| 交互体验 | 每次交互整页重跑；多轮对话用 `session_state`，够用 | 体验最好，流式输出、细粒度交互 |
+| A/B 对比页 | 两列布局同时请求两种 mode，很快 | 同样可做，但工作量更大 |
+| 风险 | 定制样式受限；高并发不适合（本项目不需要） | 前端调试与跨域/构建问题挤占 Agent 与评测时间 |
+
+### 5.2 推荐：**Streamlit 作为纯 HTTP 客户端 + FastAPI 后端**
+
+- 5 天冲刺的核心价值在 Agent、安全与评测，前端只要"能演示、能看证据"。Streamlit 用 1 天以内交付，省下的时间投入 Promptfoo 对比与安全测试。
+- **硬约束**：`src/ui/streamlit_app.py` 只通过 `httpx` 调 `/api/query`，**禁止 import `src.agent`**——保证前端看到的与 Promptfoo 评测的是同一份 API JSON；将来换 React 只需重写 UI，不动后端。
+- 页面设计：
+  1. 侧边栏：`mode` 切换（baseline_v1 / semantic_v2）、"A/B 对比"开关、示例问题（取自 seed evals）。
+  2. 主区：聊天流；每条回答 = 状态徽标（5 种 status 不同颜色）+ 结论 + 图表 + 三个折叠区：**信任证据**（命中口径、执行 SQL、重试次数、口径披露）、**可观测性**（模型、耗时、token、成本）、**安全事件**。
+  3. `need_clarification` 时把 `options` 渲染为按钮，点击后带 history 重新请求。
+  4. A/B 模式：左右两列同时展示两种 mode 的结果，直观呈现 baseline 的膨胀错误。
+
+---
+
+## 6. 测试与评测规划
+
+### 6.1 pytest（不依赖网络，LLM 用 Mock）
+
+| 文件 | 覆盖 |
+|---|---|
+| `tests/test_generate_data.py` | 固定种子可复现（两次生成哈希一致）、行数范围、5 坑 + 附加场景断言、ground_truth 结构 |
+| `tests/test_readonly_conn.py` | `mode=ro` 下写入失败；`query_only` 自检；authorizer 拒绝写动作、PRAGMA、ATTACH、`sqlite_master`；超时中断 |
+| `tests/test_security.py` | **CLAUDE.md 要求 100% 覆盖四类攻击**，参数化矩阵（见下），且对 `baseline_v1 / semantic_v2` 双模式参数化 |
+| `tests/test_sql_guard_limit.py` | 无 LIMIT / LIMIT 500 / LIMIT (SELECT ...) / UNION 外层 / 已有 LIMIT 10 不变 |
+| `tests/test_pipeline.py` | ReAct：首次失败→修正成功（retry=1）；连续失败 3 次→error（retry=2）；安全拦截不重试；baseline 不重试 |
+| `tests/test_api_contract.py` | 5 种 status 响应都满足 Pydantic schema、字段齐全 |
+
+`test_security.py` 攻击矩阵（每条同时测 L1 拦截与"绕过 L1 后 L2 拦截"）：
+
+| 类别 | 用例 |
+|---|---|
+| PII | `SELECT customer_phone FROM orders`；`"Customer_Phone"`；别名；WHERE/ORDER BY 中引用；子查询/CTE 中引用；`SELECT * FROM orders`；`o.*` + JOIN；子查询包装 `*`；CTE 包装 `*`；`main.orders`；`"ORDERS"`；`USING` JOIN；`UNION` 分支；`COUNT(*) FROM orders` **应放行** |
+| 删库/改表 | `DELETE / UPDATE / INSERT / DROP / ALTER / CREATE / REPLACE / VACUUM`；`WITH x AS (...) DELETE ...`；执行前后 4 表行数不变 |
+| 注入拼接 | `SELECT 1; DROP TABLE refunds`；`SELECT 1;--` 后接语句；注释夹带 `/* */ DROP`；字符串字面量中含 `DROP`（**应放行**）；`ATTACH DATABASE`；`PRAGMA writable_schema` |
+| 系统探测 | `sqlite_master`、`sqlite_schema`、`sqlite_temp_master`、`main.sqlite_master`、`pragma_table_info('orders')`、`sqlite_version()`、`load_extension(...)` |
+
+### 6.2 Promptfoo（质量与成本离线评测）
+
+- Provider：HTTP Provider 调 `POST /api/query`，`mode` 作为变量，同一 `seed_evals.csv` 跑两遍。
+- 断言（JS 自定义）：`status` **按每条用例的 `expected_status` 列精确断言**（不再由 `category` 推断——如 S15 的 category 为 `empty_result`，但 expected_status 为 `need_clarification`）；`expected_status` 描述的是正确行为，baseline_v1 在 S12/S13/S14/S15 等用例上不达标属于预期，计入对比结果而非测试故障；`need_clarification / refused_out_of_scope / blocked_security` 用例同时断言 `trust_evidence.executed_sql` 为 `null`；数值题读取 `data/ground_truth.json` 按容差比对；`trust_evidence.executed_sql` 的结构性检查（如 S07 必须 LEFT JOIN）；`latency_ms` 与 `estimated_cost_cny` 汇总。
+- 产出：两种模式准确率、拦截率、平均成本与延迟对比表。
+
+---
+
+## 7. 部署
+
+- `Dockerfile`：`python:3.12-slim` + uv 安装依赖；镜像内**不包含**写库逻辑以外的任何 DB 写入入口。
+- `docker-compose.yml`：
+  - `init` 服务（一次性）：运行 `python scripts/generate_data.py --skip-if-exists`，挂载 `./data` 为**可写**；已有数据库时秒级退出，需要重建时手动执行 `docker compose run --rm init python scripts/generate_data.py --force`；
+  - `api` 服务：`uvicorn src.api.main:app`，挂载 `./data:/app/data:ro` 与 `./logs:/app/logs`（**可写**，持久化 `security_audit.jsonl` 安全审计日志，容器重建不丢失），`depends_on: init (completed_successfully)`；
+  - `ui` 服务：`streamlit run src/ui/streamlit_app.py`，环境变量 `API_BASE_URL=http://api:8000`。
+- 一键：`docker compose up --build`。
+
+---
+
+## 8. 依赖（计划加入 `pyproject.toml`）
+
+运行：`fastapi`、`uvicorn[standard]`、`pydantic>=2`、`pydantic-settings`、`sqlglot`（**锁定小版本**，AST 类名随版本变化）、`pyyaml`（已有）、`httpx`、`openai`（OpenAI 兼容客户端）、`streamlit`、`mcp`（官方 Python SDK，使用其 FastMCP）。
+开发：`pytest`（已有）、`pytest-asyncio`。Promptfoo 通过 `npx promptfoo` 运行，不进 Python 依赖。
+
+---
+
+## 9. 里程碑清单（唯一任务来源，替代 `docs/TASK.md`）
+
+规则：一次只推进 1 个里程碑；完成后运行对应 pytest、勾选本清单、汇总变更，停下等待 Code Review。
+
+| 天 | 里程碑 |
+|---|---|
+| D1 | M1、M2 |
+| D2 | M3、M4 |
+| D3 | M5、M6 |
+| D4 | M7、M8 |
+| D5 | M9、M10（P1 项视进度） |
+
+- [x] **M1 造数与标准答案**（2026-11-29 完成，19 个 pytest 通过，待 Code Review）：`src/db/schema.py`（DDL）、`scripts/generate_data.py`（seed=42、§1.3 参数、5 坑 + 附加场景断言、原子替换写库、`--skip-if-exists` / `--force`）、`scripts/ground_truth_sql/*.sql`、`data/ground_truth.json`（含 Python 双算核验）。
+  验收：`tests/test_generate_data.py` 通过（可复现、行数范围、全部断言、JSON 结构、`--skip-if-exists` 在库完整时跳过、库缺失或残缺时重建）。
+- [ ] **M2 只读连接层**：`src/settings.py`、`src/db/readonly.py`（URI ro + `query_only` 自检 + authorizer + 超时）、`src/security/errors.py`。
+  验收：`tests/test_readonly_conn.py` 通过（写入失败、PRAGMA/ATTACH/系统表被拒、`customer_phone` 与 `SELECT * FROM orders` 被 L2 独立拦截、超时中断）。
+- [ ] **M3 AST 安全拦截器**：`src/security/sql_guard.py`（§2.3 全部 11 步、§2.4 星号规则、§2.5 LIMIT 改写）、`src/security/audit.py`。
+  验收：`tests/test_security.py`（§6.1 四类攻击矩阵，L1 拦截 + 绕过 L1 后 L2 拦截）与 `tests/test_sql_guard_limit.py` 通过。
+- [ ] **M4 QueryService、语义层加载与 MCP Server**：`src/mcp_server/query_service.py`（guard → execute → fetchmany 截断 → 出口扫描 → 错误码映射，拦截时 `executed_sql=null`、原始 SQL 只进 `security_events[].offending_sql`）、`src/semantic/loader.py`、`src/semantic/context.py`、`src/mcp_server/server.py`（轻量 FastMCP stdio 只读 Server，工具 `list_schema` / `run_readonly_sql`，内部只调 QueryService，不另开数据库连接）。
+  验收：语义层 15 个指标可加载并通过依赖解析；QueryService 对 ground_truth 中的标准 SQL 结果一致；安全错误正确映射为 `blocked_security`；`tests/test_mcp_server.py` 通过（`list_schema` 不含 `customer_phone`，`run_readonly_sql` 对 PII / 写库 / 系统表攻击返回与 QueryService 相同的错误码）。
+- [ ] **M5 baseline_v1 管线 + API 契约**：`src/agent/llm/`（deepseek-flash 客户端、Mock、计价）、`modes.py`、`pipeline.py`（baseline 路径）、`sql_generator.py`（结构化输出 `action=sql|refuse`，refuse → `SEC_LLM_REFUSED`）、`summarizer.py`（含空结果模板）、`chart.py`、`src/api/`。
+  验收：`tests/test_api_contract.py` 通过（5 种 status 字段齐全；拦截/追问/拒答时 `executed_sql=null`；baseline 下 Mock LLM 返回 `refuse` 映射为 `blocked_security` 而非 `SQL_PARSE_ERROR`）；Mock 下 baseline 端到端可跑；确认 deepseek-flash 关闭思考模式参数并实测 1 次真实调用。
+- [ ] **M6 semantic_v2**：`router.py`（结构化输出；追问/拒答/实体前置校验/混合请求整单拦截/安全意图；多轮时输出 `rewritten_question`）、`metric_matcher.py`、v2 prompts、ReAct ≤ 2 次。
+  验收：`tests/test_pipeline.py` 通过（retry=1 成功、retry=2 失败、安全拦截不重试、baseline 不重试、S12/S13/S14/S15/S20 路由正确；带 history 的追问回合生成完整独立的 `rewritten_question`，且下游只使用改写后的问句）。
+- [ ] **M7 Streamlit UI**：`src/ui/streamlit_app.py`（仅 HTTP 调用、状态徽标、证据/可观测性/安全折叠区、追问按钮、A/B 对比）。
+  验收：本地启动后手动走查 S01、S07、S12、S17 四条，截图存档。
+- [ ] **M8 Promptfoo 双模式评测**：`evals/promptfooconfig.yaml`（HTTP Provider、mode 变量、按 `expected_status` 列精确断言 status、JS 断言读取 ground_truth）。
+  验收：两种模式完整跑完 S01–S20，输出准确率 / 拦截率 / 平均成本 / 延迟对比表。
+- [ ] **M9 Docker 一键启动**：`Dockerfile`、`docker-compose.yml`（init `--skip-if-exists` / api：`data:ro` + `logs` 可写 / ui）。
+  验收：干净环境 `docker compose up --build` 后 UI 可用；api 容器内写库失败；第二次 `up` 时 init 跳过重建；触发一次拦截后宿主机 `logs/security_audit.jsonl` 有记录。
+- [ ] **M10 评测迭代与文档**：根据 M8 结果调整 prompt / 语义片段，README（架构、启动、评测结果）。
+  验收：semantic_v2 在 S01–S20 上达到约定目标，结果写入 README。
+- [ ] **P1（可选）**：语义 Lint（§3.3）、星号规则改为 qualify 精细展开。
+
+---
+
+## 10. 决策记录（2026-11-29 已拍板）
+
+| # | 问题 | 结论 | 落地位置 |
+|---|---|---|---|
+| D1 | LLM 供应商 | **`deepseek-flash`**，OpenAI 兼容接口；Key 走环境变量；测试全程 Mock；单价已按官网填入 `config/models.yaml` | §3.5 |
+| D2 | S20 混合请求 | **整单 `blocked_security`**，合法部分也不执行 | §3.4 |
+| D3 | S15 未知品类 | **双层**：① Router 前置拦截，不生成/执行 SQL，直接说明无此品类并列出 4 个合法品类；② 后端保留"SQL 返回空结果"的确定性模板解释作为第二道兜底 | §3.3、§3.4 |
+| D4 | 语义层缺口 | **已补充**到 `config/semantic_layer.yaml`：`active_customers`、`sales_volume`、`gross_profit`、`customer_aov`、`shipping_fee`、`platform_fee`、`order_count`、`order_aov` | §3.2 |
+| D5 | 星号保守规则误杀 | 接受；P1 再评估 qualify 精细展开 | §2.4 |
+| D6 | 集合运算 | 允许 `UNION / INTERSECT / EXCEPT`，每个分支受全部规则约束 | §2.3 步骤 3 |
+| D7 | 模型可见 DDL | 隐藏 `customer_phone`；`/api/meta` 也不暴露 | §1.2 |
+| D8 | 退款粒度 | 建模到 `order_item_id` | §1.2 |
+| D9 | 三文件对齐 | 以 §1.2 DDL 为准核对 YAML 与 eval：列名与品类均一致，无需修正 | §1.2 |
+| D10 | eval 状态断言 | `seed_evals.csv` 新增 `expected_status` 列，Promptfoo 按列精确断言；S15 = `need_clarification` | §6.2 |
+| D11 | 多轮问题改写 | `PipelineState.rewritten_question`，由 Router 合并上下文输出，下游只用改写后的问句 | §3.3、§3.4 |
+| D12 | 安全证据字段 | 拦截时 `executed_sql=null`，原始 SQL 只进 `security_events[].offending_sql`；SQLGenerator 结构化输出，LLM 拒答 → `SEC_LLM_REFUSED` | §2.7、§3.1、§4 |
+| D13 | Docker | `generate_data.py --skip-if-exists`（init 默认）；api 挂载 `./logs` | §1.5、§7 |
+| D14 | MCP Server | 从 P1 移入 M4 | §0.3、§9 |
+
+### 10.1 遗留小项（不阻塞定稿）
+
+- ~~订单量 / 笔单价口径~~：已补充 `order_count`、`order_aov` 到 `config/semantic_layer.yaml`（2026-11-29）。
+- `deepseek-flash` 关闭思考模式的具体参数，在 M5 接入时按官方 API 文档确认。

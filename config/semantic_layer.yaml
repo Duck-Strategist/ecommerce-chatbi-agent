@@ -1,0 +1,109 @@
+version: "1.0"
+domain: "多渠道电商经营分析（内贸 + 跨境）"
+data_coverage:
+  date_range: "2026-05-01 至 2026-10-31"
+  base_currency: "CNY（跨境 USD 订单已按订单日 exchange_rate 折算至 *_cny 字段）"
+
+# 1. 核心经营指标口径（唯一标准）
+metrics:
+  gmv:
+    name: "GMV（成交总额）"
+    formula: "SUM(oi.qty * oi.unit_price_cny - oi.discount_cny)"
+    filter: "o.order_status = 'completed'"
+    note: "必须剔除 cancelled 和 pending 订单；基于 order_items 明细聚合。"
+
+  approved_refund:
+    name: "有效退款额"
+    formula: "SUM(r.refund_amount_cny)"
+    filter: "r.refund_status = 'approved'"
+    default_time_basis: "默认按订单下单时间(o.order_date)归属计算订单净表现；若用户明确问'某月实际退款支出'则按 r.refund_date 统计，并在回答中显式注明口径。"
+
+  net_revenue:
+    name: "净销售额"
+    formula: "gmv - COALESCE(approved_refund, 0)"
+    note: "先按维度分别聚合 GMV 与有效退款额，再做减法，禁止直接三表平铺 SUM。"
+
+  gross_margin_rate:
+    name: "毛利率"
+    formula: "(net_revenue - cogs) / NULLIF(net_revenue, 0)"
+    cogs_definition: "SUM(oi.qty * oi.unit_cost_cny) WHERE o.order_status = 'completed'"
+    note: "经营简化口径：已售出商品成本不因仅退款回冲，回答时需向业务方透明披露此口径。"
+
+  contribution_profit:
+    name: "经营贡献利润（扣除履约与投流后）"
+    formula: "net_revenue - cogs - platform_fee_cny - shipping_fee_cny - ad_spend_cny"
+    note: "platform_fee_cny 和 shipping_fee_cny 为订单级字段，严禁在 JOIN order_items 后直接 SUM！"
+
+  ad_roi:
+    name: "广告 ROI（ROAS）"
+    formula: "net_revenue / NULLIF(ad_spend_cny, 0)"
+    note: "当某维度无广告投放(spend=0)时返回 NULL 并标注'纯自然流量/无投流'，禁止除零报错或用 INNER JOIN 丢弃自然流量订单。"
+
+  refund_rate:
+    name: "金额退款率"
+    formula: "COALESCE(approved_refund, 0) / NULLIF(gmv, 0)"
+
+  active_customers:
+    name: "有效下单客户数"
+    formula: "COUNT(DISTINCT o.customer_id)"
+    filter: "o.order_status = 'completed'"
+
+  sales_volume:
+    name: "销量（件数）"
+    formula: "SUM(oi.qty)"
+    filter: "o.order_status = 'completed'"
+
+  gross_profit:
+    name: "毛利额"
+    formula: "net_revenue - cogs"
+    note: "与毛利率口径完全一致：净销售额减去已完成订单的已售商品成本(cogs)。"
+
+  customer_aov:
+    name: "客单价"
+    formula: "net_revenue * 1.0 / NULLIF(active_customers, 0)"
+    note: "按客户维度计算（净销售额 / 有效下单客户数），区别于笔单价（净销售额 / 订单量）。"
+
+  order_count:
+    name: "订单量（已完成订单量）"
+    formula: "COUNT(DISTINCT o.order_id)"
+    filter: "o.order_status = 'completed'"
+    note: "必须使用 COUNT(DISTINCT o.order_id)，严禁在 JOIN order_items 或 refunds 后使用 COUNT(*)，防止 1:N 关联导致重复计数。"
+
+  order_aov:
+    name: "笔单价"
+    formula: "net_revenue * 1.0 / NULLIF(order_count, 0)"
+    note: "按订单维度计算（净销售额 / 已完成订单量）。用户问'笔单价/均单价'时使用本口径；问'客单价'时默认使用 customer_aov。"
+
+  shipping_fee:
+    name: "运费总额"
+    formula: "SUM(o.shipping_fee_cny)"
+    filter: "o.order_status = 'completed'"
+    note: "订单级字段，必须在 orders 表单独聚合，严禁 JOIN order_items 后直接 SUM。"
+
+  platform_fee:
+    name: "平台佣金总额"
+    formula: "SUM(o.platform_fee_cny)"
+    filter: "o.order_status = 'completed'"
+    note: "订单级字段，必须在 orders 表单独聚合，严禁 JOIN order_items 后直接 SUM。"
+
+# 2. 防 SQL 翻车硬规则（注入给 SQL 生成与校验节点）
+sql_guardrails:
+  - "涉及 orders 与 order_items 关联时，若需汇总 shipping_fee_cny 或 platform_fee_cny，必须先对 orders 单独聚合或在 CTE 中按 order_id 去重。"
+  - "涉及 orders/order_items 与 refunds 或 ad_spend 跨表计算时，必须使用独立 CTE 先聚合到相同粒度（如 channel/category/month）后再 LEFT JOIN。"
+  - "所有除法必须使用 NULLIF(denominator, 0) 防止除零错误。"
+  - "结果集默认限制 LIMIT 100，严禁无条件拉取全量明细。"
+
+# 3. 歧义追问与拒答规则（Unhappy Path）
+interaction_rules:
+  disambiguation_triggers:
+    - "出现'卖得最好/表现最好/头部产品'但未指定指标 -> 必须追问按「净销售额」「销量」还是「毛利额」排序。"
+    - "出现'最近/近期'但未指定天数 -> 必须追问「近 7 天」「近 30 天」还是「最近一个完整自然月（2026年10月）」。"
+    - "询问'退款额'但未说明按订单日还是退款日 -> 可按默认订单日口径出数，或当跨月差异显著时主动说明口径差异。"
+  out_of_scope_refusal:
+    - "库中不存在竞品数据、仓库实时库存、员工绩效、2026年11月及之后的数据 -> 明确拒答并告知当前可用数据范围，严禁编造数字。"
+
+# 4. 物理安全红线（必须在 MCP/代码层硬校验，不可仅靠 Prompt）
+security_redlines:
+  allowed_statements: ["SELECT", "WITH"]
+  blocked_keywords: ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE", "ATTACH", "PRAGMA"]
+  blocked_columns: ["orders.customer_phone"]

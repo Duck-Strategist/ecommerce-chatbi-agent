@@ -1,0 +1,32 @@
+# LLM 模型与计价配置（estimated_cost_cny 的唯一单价来源）
+# 来源：DeepSeek 官方定价页 https://api-docs.deepseek.com/zh-cn/quick_start/pricing
+# 查询日期：2026-11-29（官方声明价格可能调整，调价时只改本文件）
+# 单位：人民币元 / 百万 tokens
+
+default_model: deepseek-flash
+
+# 成本估算采用的时段价：
+#   peak  —— 一律按高峰价估算（默认：偏保守，且评测结果不随运行时间漂移）
+#   auto  —— 按请求发生的北京时间判断高峰/空闲（不识别法定节假日，节假日按工作日处理，同样偏保守）
+pricing_period: peak
+
+models:
+  deepseek-flash:
+    provider: deepseek
+    base_url: "https://api.deepseek.com"        # OpenAI 兼容格式
+    version: "DeepSeek-V4.1-Flash-1017"
+    context_length: 1000000
+    max_output_tokens: 384000
+    price_cny_per_mtok:
+      peak:   { input_cache_hit: 0.04, input_cache_miss: 2.0, output: 8.0 }
+      idle:   { input_cache_hit: 0.02, input_cache_miss: 1.0, output: 4.0 }
+    # 高峰：北京时间 周一至周五（法定节假日除外）09:00-12:00、14:00-18:00；其余时间为空闲，空闲价为高峰价 5 折
+    peak_hours_beijing: ["09:00-12:00", "14:00-18:00"]
+    peak_weekdays: [1, 2, 3, 4, 5]
+
+  # 模拟模型，供 pytest / CI 使用，不产生费用
+  mock:
+    provider: mock
+    price_cny_per_mtok:
+      peak: { input_cache_hit: 0.0, input_cache_miss: 0.0, output: 0.0 }
+      idle: { input_cache_hit: 0.0, input_cache_miss: 0.0, output: 0.0 }

@@ -1,0 +1,5 @@
+# Promptfoo 自动化评测配置
+description: ecommerce-chatbi-agent evals
+prompts: []
+providers: []
+tests: file://seed_evals.csv
