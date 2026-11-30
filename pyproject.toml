@@ -11,6 +11,7 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.4",
     "sqlglot~=30.35.0",  # 锁定小版本：AST 类名随版本变化，升级需重跑 test_security.py
+    "streamlit>=1.50",
     "uvicorn[standard]>=0.55.0",
 ]
 
