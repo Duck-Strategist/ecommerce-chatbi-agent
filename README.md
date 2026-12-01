@@ -266,4 +266,4 @@ tests/                       pytest
 
 ## 7. 联系我
 
-如果你对这个项目感兴趣，或者想交流 AI 产品落地经验，欢迎联系我：Atidte.zjh@outlook.com
+如果你对这个项目感兴趣，或者想交流 AI 产品落地经验，欢迎联系我：Atidote.zjh@outlook.com
