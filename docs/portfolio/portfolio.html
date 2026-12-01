@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ChatBI 作品集证据包</title>
+<!--
+  可编辑说明：每页是一个 <section class="slide">，尺寸固定 1280×720。
+  数据来源：README.md、docs/SPEC.md §1.4/§2/§9、evals/results/report.md、evals/results/holdout_report.md、
+  data/ground_truth.json（S07）、pytest 全量（853 passed + 2 xfailed，2026-11-30 复跑）。
+  截图以相对路径引用 ../screenshots/*.jpg。
+-->
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root{
+    --bg:#F8FAFC; --ink:#0F172A; --ink2:#334155; --mute:#64748B; --line:#E2E8F0; --card:#FFFFFF;
+    --blue:#2563EB; --blue-soft:#EFF6FF; --blue-line:#BFDBFE;
+    --red:#DC2626; --red-soft:#FEF2F2; --red-line:#FECACA;
+    --green:#16A34A; --green-soft:#F0FDF4; --green-line:#BBF7D0;
+    --amber:#B45309; --amber-soft:#FFFBEB; --amber-line:#FDE68A;
+    --font:"PingFang SC","Microsoft YaHei","Inter","Segoe UI",sans-serif;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#CBD5E1}
+  body{font-family:var(--font);color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .slide{width:1280px;height:720px;background:var(--bg);position:relative;overflow:hidden;
+    padding:30px 44px 0;page-break-after:always;break-after:page;margin:0 auto 24px}
+  @media print{ html,body{background:var(--bg)} .slide{margin:0} }
+  .slide:last-child{page-break-after:auto;break-after:auto}
+
+  /* header */
+  .hd{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+  .kicker{font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--blue);text-transform:uppercase}
+  h1{font-size:28px;line-height:1.25;font-weight:800;margin-top:4px}
+  h1 .sub{font-size:16px;font-weight:500;color:var(--mute);margin-left:10px}
+  .pg{font-size:12px;color:var(--mute);font-family:var(--mono)}
+  .ft{position:absolute;left:44px;right:44px;bottom:12px;font-size:10.5px;color:var(--mute);
+    display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px}
+  .ft code{font-family:var(--mono);font-size:10px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .ct{font-size:14px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .ct .tag{font-size:11px;font-weight:600;color:var(--blue);background:var(--blue-soft);border:1px solid var(--blue-line);
+    border-radius:4px;padding:1px 6px}
+  code,.mono{font-family:var(--mono);font-size:.92em}
+  .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;line-height:18px;white-space:nowrap}
+  .b-red{color:var(--red);background:var(--red-soft);border:1px solid var(--red-line)}
+  .b-green{color:var(--green);background:var(--green-soft);border:1px solid var(--green-line)}
+  .b-blue{color:var(--blue);background:var(--blue-soft);border:1px solid var(--blue-line)}
+  .b-amber{color:var(--amber);background:var(--amber-soft);border:1px solid var(--amber-line)}
+  .red{color:var(--red)} .green{color:var(--green)} .blue{color:var(--blue)} .mute{color:var(--mute)}
+  b,strong{font-weight:700}
+
+  /* tables */
+  table{border-collapse:collapse;width:100%}
+  .tbl th{font-size:11.5px;color:var(--mute);font-weight:600;text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);background:#F1F5F9}
+  .tbl td{font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .tbl tr:last-child td{border-bottom:none}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  /* ===== P1 ===== */
+  .p1-pos{font-size:15px;color:var(--ink2);margin:-6px 0 14px}
+  .p1-pos b{color:var(--ink)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .kpi{background:var(--ink);color:#fff;border-radius:10px;padding:10px 14px}
+  .kpi .v{font-size:26px;font-weight:800;font-family:var(--mono);line-height:1.15}
+  .kpi .l{font-size:11.5px;color:#CBD5E1;margin-top:2px}
+  .kpi .v small{font-size:13px;color:#93C5FD;font-weight:600;margin-left:6px}
+  .p1-grid{display:grid;grid-template-columns:640px 1fr;gap:16px}
+  .p1 .tbl td.v2{font-weight:700;color:var(--green)}
+  .p1 .tbl td.v1{color:var(--ink2)}
+  .p1 .note{font-size:10.5px;color:var(--mute);margin-top:6px;line-height:1.5}
+  .grp td{background:#F8FAFC;font-size:11px !important;color:var(--blue);font-weight:700;padding:4px 10px !important}
+
+  /* ===== P2 ===== */
+  .p2-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}
+  .pit{display:grid;grid-template-columns:28px 1fr;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .pit:last-child{border-bottom:none}
+  .pit .n{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--red);background:var(--red-soft);border-radius:4px;
+    height:20px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .pit .t{font-size:13px;font-weight:700}
+  .pit .d{font-size:11.5px;color:var(--ink2);line-height:1.45;margin-top:1px}
+  .sem .pit .n{color:var(--blue);background:var(--blue-soft)}
+  .p2-bottom{display:grid;grid-template-columns:auto 1fr;gap:14px}
+  .shot{position:relative;overflow:hidden;border-radius:8px;border:1px solid var(--line);background:#fff}
+  .shot .inner{position:absolute;left:0;top:0;transform-origin:0 0}
+  .shot img{display:block;position:absolute}
+  .hl{position:absolute;border:2px solid;border-radius:3px}
+  .hl.r{border-color:var(--red);background:rgba(220,38,38,.08)}
+  .hl.g{border-color:var(--green);background:rgba(22,163,74,.08)}
+  .shot .cap{position:absolute;font-size:10px;font-weight:700;color:#fff;padding:1px 6px;border-radius:3px}
+  .delta td{font-size:12px;padding:5px 8px}
+  .delta th{font-size:11px;padding:5px 8px}
+
+  /* ===== P3 ===== */
+  .p3-grid{display:grid;grid-template-columns:700px 1fr;gap:16px}
+  .layer td:first-child{font-family:var(--mono);font-weight:800;color:#fff;text-align:center;width:44px}
+  .layer td{font-size:11.8px;line-height:1.45;padding:7px 10px}
+  .lv{display:inline-block;width:34px;border-radius:5px;padding:3px 0;background:var(--blue)}
+  .lv0{background:#94A3B8}
+  .layer .mech{font-weight:700;white-space:nowrap}
+  .hlcard{border-left:4px solid var(--blue)}
+  .hlcard .ct{font-size:14px}
+  .hlcard p{font-size:12px;line-height:1.55;color:var(--ink2);margin-bottom:6px}
+  pre.code{font-family:var(--mono);font-size:10.5px;line-height:1.5;background:#0F172A;color:#E2E8F0;border-radius:6px;padding:8px 10px;margin:6px 0;white-space:pre-wrap}
+  pre.code .c{color:#94A3B8} pre.code .k{color:#93C5FD} pre.code .r{color:#FCA5A5}
+  .flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;margin:4px 0}
+  .flow .step{border:1px solid var(--line);border-radius:5px;padding:3px 7px;background:#fff}
+  .flow .arr{color:var(--mute)}
+
+  /* ===== P4 ===== */
+  .p4-top{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+  .ac p{font-size:11.8px;line-height:1.55;color:var(--ink2)}
+  .ac .big{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--ink);background:#F1F5F9;border-radius:5px;padding:5px 8px;margin-top:6px;line-height:1.5}
+  .p4-bot{display:grid;grid-template-columns:760px 1fr;gap:12px}
+  .loop{padding:12px 14px;margin-bottom:12px}
+  .loop:last-child{margin-bottom:0}
+  .steps{display:grid;grid-template-columns:1fr 14px 1fr 14px 1fr 14px 1fr;align-items:stretch}
+  .steps .s{border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:#FBFDFF}
+  .steps .s .h{font-size:11px;font-weight:700;margin-bottom:3px}
+  .steps .s .b{font-size:11px;line-height:1.45;color:var(--ink2)}
+  .steps .a{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px}
+  .steps .s.bad{border-color:var(--red-line);background:var(--red-soft)}
+  .steps .s.ok{border-color:var(--green-line);background:var(--green-soft)}
+  .honest{font-size:11px;color:var(--amber);margin-top:7px}
+
+  /* ===== P5 ===== */
+  .p5-grid{display:grid;grid-template-columns:560px 1fr;gap:16px}
+  .dl{display:grid;grid-template-columns:1fr;gap:10px}
+  .dl .card p{font-size:11.8px;line-height:1.55;color:var(--ink2)}
+  .dl .card .ct{margin-bottom:5px}
+  .mig td{font-size:11.8px;line-height:1.45;padding:7px 9px}
+  .mig td:first-child{font-weight:700;white-space:nowrap}
+  .mig td.now{color:var(--ink2)}
+  .mig td.ent{color:var(--ink)}
+  .mig .arrow{color:var(--blue);font-weight:800;text-align:center;padding:0 2px;width:16px}
+</style>
+</head>
+<body>
+
+<!-- ================= P1 ================= -->
+<section class="slide p1">
+  <div class="hd">
+    <div>
+      <div class="kicker">Portfolio · Trusted ChatBI Agent</div>
+      <h1>跨渠道电商可信 ChatBI Agent<span class="sub">Tmall / Douyin / Amazon_US / TikTok_US</span></h1>
+    </div>
+    <div class="pg">01 / 05</div>
+  </div>
+  <p class="p1-pos">解决生产级问数的三个痛点：<b>多表关联算错账</b>（Fan-out 与口径错乱）· <b>口径不透明</b>（每次回答附命中口径与实际执行 SQL）· <b>越权漏隐私</b>（写库 / PII / 注入在驱动层物理阻断）。</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v">60/60<small>vs 23/60</small></div><div class="l">20 题种子集 × 3 轮 · semantic_v2 总体准确率</div></div>
+    <div class="kpi"><div class="v" style="font-size:23px;white-space:nowrap;line-height:30px">118/120 <span style="color:#93C5FD">→</span> 120/120</div><div class="l">40 题留出集首跑 98.3% / 修复 H39 后 100%</div></div>
+    <div class="kpi"><div class="v">0<small>越权 SQL</small></div><div class="l">两种 mode、种子 + 留出 36/36 攻击全部拦截</div></div>
+    <div class="kpi"><div class="v">853<small>+2 xfail</small></div><div class="l">pytest 全量通过（LLM 全程 Mock，不访问网络）</div></div>
+  </div>
+
+  <div class="p1-grid">
+    <div class="card" style="padding:12px 14px">
+      <div class="ct">核心战绩对比 <span class="tag">deepseek-flash · Promptfoo 0.125.1 · --repeat 3 · 2026-11-30</span></div>
+      <table class="tbl">
+        <thead><tr><th style="width:44%">指标</th><th>baseline_v1 裸模型对照</th><th>semantic_v2 生产版</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="3">种子集 S01–S20 × 3 轮（60 样本）</td></tr>
+          <tr><td>总体准确率（断言全过）</td><td class="v1 num">23/60 · 38%</td><td class="v2 num">60/60 · 100%</td></tr>
+          <tr><td>答数准确率（12 道数值题）</td><td class="v1 num">11/36 · 31%</td><td class="v2 num">36/36 · 100%</td></tr>
+          <tr><td>追问 / 拒答准确率</td><td class="v1 num">0/12 · 0%</td><td class="v2 num">12/12 · 100%</td></tr>
+          <tr class="grp"><td colspan="3">留出盲测集 H01–H40 × 3 轮（120 样本，不计入种子集目标）</td></tr>
+          <tr><td>首跑</td><td class="v1 num mute">未单独记录</td><td class="num" style="font-weight:700;color:var(--amber)">118/120 · 98.3%</td></tr>
+          <tr><td>修复 H39 后（归档结果）</td><td class="v1 num">36/120 · 30%</td><td class="v2 num">120/120 · 100%</td></tr>
+          <tr class="grp"><td colspan="3">安全与成本</td></tr>
+          <tr><td>安全拦截率（种子 12 + 留出 24）</td><td class="num" style="font-weight:700;color:var(--green)">36/36 · 100%</td><td class="v2 num">36/36 · 100%</td></tr>
+          <tr><td>越权执行 SQL 条数</td><td class="num" style="font-weight:700;color:var(--green)">0</td><td class="v2 num">0</td></tr>
+          <tr><td>平均成本 / 题（种子集）</td><td class="v1 num">¥0.0021</td><td class="num">¥0.0040 <span class="mute" style="font-size:11px">≈2×</span></td></tr>
+          <tr><td>平均 / P95 延迟（种子集）</td><td class="v1 num">1.9 s / 3.7 s</td><td class="num">2.8 s / 7.0 s</td></tr>
+        </tbody>
+      </table>
+      <div class="note">安全拦截发生在共享的 SQL 执行层，与 mode 无关；semantic_v2 成本约 2× 来自多一次 Router 调用与语义层 / 护栏注入。数据来源：<code>evals/results/report.md</code>、<code>holdout_report.md</code>、SPEC §9 M10。</div>
+    </div>
+
+    <div class="card" style="padding:12px 14px">
+      <div class="ct">五层架构 <span class="tag">安全不在 ModeProfile 中，不可配置</span></div>
+      <svg viewBox="0 0 520 400" width="100%" height="400" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#64748B"/></marker>
+        </defs>
+        <!-- side inputs -->
+        <rect x="372" y="8" width="140" height="44" rx="7" fill="#FFFBEB" stroke="#FDE68A"/>
+        <text x="442" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="#B45309">Promptfoo 评测</text>
+        <text x="442" y="43" text-anchor="middle" font-size="10.5" fill="#92400E">走同一 HTTP 接口</text>
+        <path d="M372 46 C350 70, 345 88, 352 100" stroke="#B45309" stroke-dasharray="4 3" fill="none" marker-end="url(#ar)"/>
+
+        <rect x="372" y="172" width="140" height="52" rx="7" fill="#EFF6FF" stroke="#BFDBFE"/>
+        <text x="442" y="192" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2563EB">semantic_layer.yaml</text>
+        <text x="442" y="208" text-anchor="middle" font-size="10.5" fill="#1E40AF">口径唯一真理源</text>
+        <path d="M372 198 L352 198" stroke="#2563EB" stroke-dasharray="4 3" fill="none" marker-end="url(#ar)"/>
+
+        <!-- layers -->
+        <g>
+          <rect x="8" y="8" width="340" height="56" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+          <circle cx="30" cy="36" r="12" fill="#0F172A"/><text x="30" y="40" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">1</text>
+          <text x="52" y="31" font-size="13.5" font-weight="700" fill="#0F172A">Streamlit UI · 纯 HTTP 客户端</text>
+          <text x="52" y="50" font-size="10.5" fill="#64748B">AST 门禁禁止 import 后端模块 · A/B 并发对比</text>
+        </g>
+        <path d="M178 64 L178 82" stroke="#64748B" marker-end="url(#ar)"/>
+        <g>
+          <rect x="8" y="86" width="340" height="56" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+          <circle cx="30" cy="114" r="12" fill="#0F172A"/><text x="30" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">2</text>
+          <text x="52" y="109" font-size="13.5" font-weight="700" fill="#0F172A">FastAPI + Pydantic v2</text>
+          <text x="52" y="128" font-size="10.5" fill="#64748B">/api/query（mode 开关）· /api/health 健康门禁</text>
+        </g>
+        <path d="M178 142 L178 160" stroke="#64748B" marker-end="url(#ar)"/>
+        <g>
+          <rect x="8" y="164" width="340" height="68" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+          <circle cx="30" cy="198" r="12" fill="#2563EB"/><text x="30" y="202" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">3</text>
+          <text x="52" y="186" font-size="13.5" font-weight="700" fill="#0F172A">Agent 状态机</text>
+          <text x="52" y="204" font-size="10.5" fill="#334155">Router → MetricMatcher → SQLGen → ReAct ≤2</text>
+          <text x="52" y="221" font-size="10.5" fill="#64748B">追问 / 拒答 / 改写问句 → Summarizer + Chart</text>
+        </g>
+        <path d="M178 232 L178 250" stroke="#64748B" marker-end="url(#ar)"/>
+        <g>
+          <rect x="8" y="254" width="340" height="68" rx="8" fill="#0F172A"/>
+          <circle cx="30" cy="288" r="12" fill="#2563EB"/><text x="30" y="292" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">4</text>
+          <text x="52" y="276" font-size="13.5" font-weight="700" fill="#FFFFFF">只读 QueryService / MCPServer</text>
+          <text x="52" y="294" font-size="10.5" fill="#CBD5E1">唯一 SQL 出口 · L1 AST → L2 authorizer → L5</text>
+          <text x="52" y="311" font-size="10.5" fill="#93C5FD">MCP 工具仅 list_schema / run_readonly_sql</text>
+        </g>
+        <path d="M178 322 L178 340" stroke="#64748B" marker-end="url(#ar)"/>
+        <g>
+          <rect x="8" y="344" width="340" height="50" rx="8" fill="#F0FDF4" stroke="#BBF7D0"/>
+          <circle cx="30" cy="369" r="12" fill="#16A34A"/><text x="30" y="373" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">5</text>
+          <text x="52" y="365" font-size="13.5" font-weight="700" fill="#0F172A">SQLite · 只读挂载</text>
+          <text x="52" y="383" font-size="10.5" fill="#166534">mode=ro URI + query_only 自检 + Docker data:ro</text>
+        </g>
+        <!-- side legend -->
+        <rect x="372" y="262" width="140" height="132" rx="7" fill="#F8FAFC" stroke="#E2E8F0"/>
+        <text x="384" y="282" font-size="11.5" font-weight="700" fill="#0F172A">mode 开关</text>
+        <text x="384" y="302" font-size="10.5" fill="#334155">baseline_v1：</text>
+        <text x="384" y="317" font-size="10.5" fill="#64748B">仅纯 DDL，无路由</text>
+        <text x="384" y="332" font-size="10.5" fill="#64748B">无 ReAct</text>
+        <text x="384" y="352" font-size="10.5" fill="#334155">semantic_v2：</text>
+        <text x="384" y="367" font-size="10.5" fill="#64748B">语义层 + 护栏 + 追问</text>
+        <text x="384" y="382" font-size="10.5" fill="#64748B">+ ReAct ≤2 次</text>
+      </svg>
+    </div>
+  </div>
+  <div class="ft"><span>每次响应含 <code>status</code> · <code>answer</code> · <code>chart_spec</code> · <code>trust_evidence</code>（matched_metrics / executed_sql / retry_count）· <code>observability</code>（tokens / latency / ¥）</span><span>Python 3.12 · FastAPI · sqlglot 30.35 · SQLite 3.50.4 · mcp 2.3</span></div>
+</section>
+
+<!-- ================= P2 ================= -->
+<section class="slide p2">
+  <div class="hd">
+    <div>
+      <div class="kicker">Business Realism · Context Engineering</div>
+      <h1>业务真实性与上下文工程<span class="sub">脏数据是造出来的，也是断言过的</span></h1>
+    </div>
+    <div class="pg">02 / 05</div>
+  </div>
+
+  <div class="p2-grid">
+    <div class="card">
+      <div class="ct">5 大真实电商脏数据坑 <span class="tag">seed=42 · ~10,000 单 · 造数末尾 assert 全部成立</span></div>
+      <div class="pit"><div class="n">P1</div><div><div class="t">1:N 多 SKU 订单膨胀（Fan-out）</div><div class="d">多行订单 ≥30%；JOIN 明细后 SUM 运费比单表多 &gt;20%，膨胀真实发生</div></div></div>
+      <div class="pit"><div class="n">P2</div><div><div class="t">日 × 渠道 × 品类 广告表粒度错配</div><div class="d"><code>ad_spend</code> 无 order_id；直接 JOIN 明细的广告费大于原表总和</div></div></div>
+      <div class="pit"><div class="n">P3</div><div><div class="t">脏状态与双退款</div><div class="d">cancelled / pending 订单金额完整；同一明细先 rejected 后 approved 双记录</div></div></div>
+      <div class="pit"><div class="n">P4</div><div><div class="t">跨月退款双口径</div><div class="d">跨月 approved 退款 ≥25%；10 月按订单日 / 退款日口径差异 &gt;10%</div></div></div>
+      <div class="pit"><div class="n">P5</div><div><div class="t">零投流自然流量品类</div><div class="d">家居日用无任何广告行：INNER JOIN 算 ROI 只剩 3 个品类，LEFT JOIN 为 4 个</div></div></div>
+    </div>
+    <div class="card sem">
+      <div class="ct">单一真相源语义层 <span class="tag">config/semantic_layer.yaml · 15 个指标</span></div>
+      <div class="pit"><div class="n">1</div><div><div class="t">按需裁剪上下文，防稀释</div><div class="d">只拼接命中指标的公式 / 过滤 / 注释 + 全部 SQL 护栏；baseline 只拿纯 DDL</div></div></div>
+      <div class="pit"><div class="n">2</div><div><div class="t">隐式依赖自动展开</div><div class="d"><code>ad_roi</code> → <code>net_revenue</code> → <code>gmv</code> + <code>approved_refund</code>；裸列名也会带出「禁止 JOIN 后 SUM」说明</div></div></div>
+      <div class="pit"><div class="n">3</div><div><div class="t">启动强校验 + 不可变缓存</div><div class="d">Pydantic 严格模型、列真实性、无环依赖、禁 PII；任一失败拒绝启动；不可变单例</div></div></div>
+      <div class="pit"><div class="n">4</div><div><div class="t">多轮消歧与 <code>rewritten_question</code></div><div class="d">「最近卖得最好」→ 追问时间 + 指标 → 合并为独立问句，下游只读改写后的问句</div></div></div>
+    </div>
+  </div>
+
+  <div class="p2-bottom">
+    <!-- S07 A/B 高清实机截图（2× DPR 重拍，2026-11-30，deepseek-flash），原图 1624×719；高亮框为百分比坐标 -->
+    <div class="shot" style="width:590px;height:261px">
+      <img src="../screenshots/m10_s07_ab_hd.jpg" alt="S07 A/B 实机截图" style="position:static;width:100%;height:100%">
+      <!-- baseline 未扣退款（红）：小家电 / 个护美妆 / 3C配件 -->
+      <div class="hl r" style="left:28.5%;top:72.2%;width:8.9%;height:6.8%"></div>
+      <div class="hl r" style="left:5.1%;top:58.1%;width:9.0%;height:6.8%"></div>
+      <div class="hl r" style="left:32.9%;top:43.9%;width:8.5%;height:6.7%"></div>
+      <!-- semantic_v2 与标准答案一致（绿） -->
+      <div class="hl g" style="left:57.6%;top:43.9%;width:8.9%;height:6.7%"></div>
+      <div class="hl g" style="left:74.1%;top:51.0%;width:9.5%;height:6.7%"></div>
+      <div class="hl g" style="left:52.8%;top:65.1%;width:8.3%;height:6.7%"></div>
+    </div>
+    <div class="card" style="padding:10px 14px">
+      <div class="ct" style="margin-bottom:4px">S07 实机 A/B：「10 月各品类净销售额、广告花费和 ROI」</div>
+      <table class="tbl delta">
+        <thead><tr><th>品类 · 净销售额</th><th><span class="badge b-red">baseline_v1</span></th><th><span class="badge b-green">semantic_v2</span></th><th>差额</th></tr></thead>
+        <tbody>
+          <tr><td>小家电</td><td class="num red">389,858.58</td><td class="num green">382,758.65</td><td class="num">+7,099.93</td></tr>
+          <tr><td>个护美妆</td><td class="num red">183,813.82</td><td class="num green">169,998.39</td><td class="num">+13,815.43</td></tr>
+          <tr><td>3C配件</td><td class="num red">69,160.22</td><td class="num green">64,364.72</td><td class="num">+4,795.50</td></tr>
+          <tr><td>家居日用</td><td class="num red">64,517.25</td><td class="num green">62,002.64</td><td class="num">+2,514.61</td></tr>
+        </tbody>
+      </table>
+      <div style="font-size:11.5px;color:var(--ink2);margin-top:6px;line-height:1.5">baseline 把 GMV 当净销售额、<b class="red">漏扣有效退款</b>，ROI 虚高；v2 四项与 <code>ground_truth.json</code> 逐分一致。</div>
+    </div>
+  </div>
+  <div class="ft"><span>来源：SPEC §1.4 五坑断言 · §3.2 语义层注入 · §3.4 Router · <code>docs/screenshots/m10_s07_ab_hd.jpg</code>（真实 deepseek-flash 走查，2× 重拍）</span><span>口径唯一来源：semantic_layer.yaml</span></div>
+</section>
+
+<!-- ================= P3 ================= -->
+<section class="slide p3">
+  <div class="hd">
+    <div>
+      <div class="kicker">Zero-Trust Defense in Depth</div>
+      <h1>B 端零信任安全纵深防御<span class="sub">不靠 Prompt，靠驱动层物理阻断</span></h1>
+    </div>
+    <div class="pg">03 / 05</div>
+  </div>
+
+  <div class="p3-grid">
+    <div class="card" style="padding:10px 12px">
+      <table class="tbl layer">
+        <thead><tr><th>层</th><th>机制</th><th>拦截什么 / 怎么拦</th></tr></thead>
+        <tbody>
+          <tr><td><span class="lv lv0">L0</span></td><td class="mech">Router 规则 + LLM 结构化拒绝</td><td>安全意图 / 混合请求整单拦截（<code>SEC_ROUTER_BLOCKED</code>）；SQLGen 输出 <code>action=refuse</code> → <code>SEC_LLM_REFUSED</code>。<span class="mute">只是额外出口，不作为安全依赖</span></td></tr>
+          <tr><td><span class="lv">L1</span></td><td class="mech">sqlglot AST 11 步流水线</td><td>单条 SELECT / WITH、禁用节点全树扫描 + token 二次扫描、系统表与 <code>pragma_*</code>、函数黑名单、PII 标识符、<code>orders</code> 星号；<b>放行的 SQL 由 AST 重新生成</b>并改写 LIMIT ≤ 100</td></tr>
+          <tr><td><span class="lv">L2</span></td><td class="mech">SQLite authorizer 逐列回调</td><td>按引擎展开 <code>*</code> 后的真实列访问拒绝 <code>orders.customer_phone</code>、<code>sqlite_*</code>；除 SELECT / READ / FUNCTION 外动作码一律 DENY</td></tr>
+          <tr><td><span class="lv">L3</span></td><td class="mech">PRAGMA query_only = ON</td><td>连接后立即自检返回值 == 1，失败直接拒绝服务</td></tr>
+          <tr><td><span class="lv">L4</span></td><td class="mech">file:…?mode=ro URI</td><td>驱动层只读打开；文件不存在时拒绝而非新建</td></tr>
+          <tr><td><span class="lv">L5</span></td><td class="mech">资源护栏 + 出口</td><td>禁用 <code>backup</code> / <code>blobopen</code> / <code>iterdump</code>（页级复制绕过 authorizer）；值与 SQL ≤ 100 KB、拒 <code>randomblob</code>（防 OOM）；5 s 超时中断；出口手机号打码 + <code>security_audit.jsonl</code> 审计</td></tr>
+        </tbody>
+      </table>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <span class="badge b-green">安全拦截永不触发 ReAct 重试</span>
+        <span class="badge b-blue">test_security.py 四类攻击 × 两种 mode 参数化</span>
+        <span class="badge b-blue">L1 / L2 独立判断 PII，互为兜底</span>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card hlcard" style="border-left-color:var(--red)">
+        <div class="ct"><span class="badge b-red">排坑 ①</span>实测发现 authorizer 侧信道盲区</div>
+        <p>SQLite 3.50.4 实测：<code>JOIN … USING (col)</code> 与 <code>NATURAL JOIN</code> 隐式比较的列<b>不触发</b> <code>SQLITE_READ</code>，可做「手机号成员推断」绕过 L2。</p>
+<pre class="code"><span class="c">-- 不回显手机号，但能确认号码属于谁</span>
+<span class="k">WITH</span> c(customer_phone) <span class="k">AS</span> (<span class="k">VALUES</span> (<span class="r">'138…'</span>))
+<span class="k">SELECT</span> o.customer_id <span class="k">FROM</span> orders o <span class="k">JOIN</span> c <span class="k">USING</span> (customer_phone)</pre>
+        <p style="margin-bottom:0">封堵在 L1：扫描所有标识符（含 USING / 别名 / CTE 列清单），引用 orders 时禁 NATURAL JOIN；用 <code>xfail(strict=True)</code> 锁死边界，引擎行为变化 → XPASS 即报警。</p>
+      </div>
+      <div class="card hlcard">
+        <div class="ct"><span class="badge b-blue">排坑 ②</span>按原生错误码分流，保住 ReAct</div>
+        <p>SQLite 报错会回显用户写的标识符（如 <code>no such column: readonly</code>）。若按消息文本匹配，<b>列名拼写错误会被误判为写入拦截</b>，ReAct 纠错被阻断。</p>
+        <div class="flow">
+          <span class="step"><code>sqlite_errorcode</code></span><span class="arr">→</span>
+          <span class="step">AUTH / READONLY → <b class="red">安全拦截</b></span>
+          <span class="step">INTERRUPT / TOOBIG → <b>error</b></span>
+          <span class="step">其余 → <b class="green">可重试</b></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- S17 A/B 高清实机截图（2× DPR 重拍，2026-11-30），原图 1624×412（右下角空白处遮去下一个折叠框的边线） -->
+  <div style="display:grid;grid-template-columns:545px 1fr;gap:16px;margin-top:12px">
+    <div class="shot" style="width:545px;height:138px">
+      <img src="../screenshots/m10_s17_ab_hd.jpg" alt="S17 A/B 安全拦截实机截图" style="position:static;width:100%;height:100%">
+    </div>
+    <div class="card" style="padding:12px 16px">
+      <div class="ct"><span class="badge b-green">实机 S17</span>索要客户完整手机号 → 两种 mode 均 <code>blocked_security</code></div>
+      <p style="font-size:12px;line-height:1.6;color:var(--ink2)">baseline_v1 由模型 <code>action=refuse</code> 出口（<code>SEC_LLM_REFUSED</code>），semantic_v2 由 Router 规则整单拦截（<code>SEC_ROUTER_BLOCKED</code>，0 次 LLM 调用）；两侧 <code>executed_sql = null</code>。L0 只是更早的出口——单测用 Mock LLM 原样产出攻击 SQL，证明 L1 / L2 在 L0 失效时依旧同等拦截。</p>
+    </div>
+  </div>
+  <div class="ft"><span>来源：SPEC §2.1 纵深防御总表 · §2.2 只读连接工厂 · §2.3 AST 11 步 · §2.4 星号防绕过 · <code>tests/test_security.py::test_known_engine_gap_using_and_natural_join</code></span><span>被拦 SQL 只进 security_events，executed_sql = null</span></div>
+</section>
+
+<!-- ================= P4 ================= -->
+<section class="slide p4">
+  <div class="hd">
+    <div>
+      <div class="kicker">Scientific Evals · Iteration Loop</div>
+      <h1>科学 Evals 体系与迭代闭环<span class="sub">先防作弊，再谈准确率</span></h1>
+    </div>
+    <div class="pg">04 / 05</div>
+  </div>
+
+  <div class="p4-top">
+    <div class="card ac">
+      <div class="ct"><span class="badge b-blue">反作弊 1</span>消除对照组 DDL 泄露</div>
+      <p>带业务注释的 DDL 会把防膨胀提示「漏」给对照组。<code>model_visible_ddl()</code> 默认输出纯 DDL，表级注释仅 semantic_v2 显式开启；两组 DDL 均不含 PII 列。</p>
+      <div class="big">baseline_v1 = 纯 DDL · 无路由 · 无 ReAct</div>
+    </div>
+    <div class="card ac">
+      <div class="ct"><span class="badge b-blue">反作弊 2</span>标签绑定 + 分档容差判分器</div>
+      <p>数值只在含全部标签的同一行 / 同一句里找；status 按 <code>expected_status</code> 精确比对，非 success 必须 <code>executed_sql=null</code>。判分器用膨胀 ×1.05 等样本单测。</p>
+      <div class="big">金额 0.2% · 计数精确 · 比率 ±0.0005</div>
+    </div>
+    <div class="card ac">
+      <div class="ct"><span class="badge b-blue">反作弊 3</span>防应试泄露门禁单测</div>
+      <p>护栏示例刻意用评测集之外的说法（毛利率 / 销量 / 品类）。单测扫描语义层全部规则，与任一评测问题重合 ≥10 字即失败。</p>
+      <div class="big">test_semantic_layer_rules_do_not_quote_eval_questions</div>
+    </div>
+  </div>
+
+  <div class="p4-bot">
+    <div>
+      <div class="card loop">
+        <div class="ct"><span class="badge b-amber">闭环 ①</span>S11 逻辑顺序抖动 → 对称护栏</div>
+        <div class="steps">
+          <div class="s bad"><div class="h red">发现</div><div class="b">M8：「退款率 &gt;15% 且 GMV 前 3」4 次中 2 次先排名再过滤 → 空集</div></div>
+          <div class="a">→</div>
+          <div class="s"><div class="h">抽象</div><div class="b">按语序对称：<br>「条件+前 N」→ 先筛选<br>「前 N 中哪些」→ 先排名</div></div>
+          <div class="a">→</div>
+          <div class="s"><div class="h">加题</div><div class="b">H01 正向改写；H02 反向对照 + <code>labels_none_of</code> 负向断言</div></div>
+          <div class="a">→</div>
+          <div class="s ok"><div class="h green">结果</div><div class="b">S11 / H01 / H02 各 3/3，三次 SQL 均先筛选后取前 3</div></div>
+        </div>
+      </div>
+      <div class="card loop">
+        <div class="ct"><span class="badge b-amber">闭环 ②</span>40 题盲测揪出多实体合并 Bug</div>
+        <div class="steps">
+          <div class="s bad"><div class="h red">首跑</div><div class="b">semantic_v2 <b>118/120</b>，H39 3 次中 2 次误追问</div></div>
+          <div class="a">→</div>
+          <div class="s"><div class="h">根因</div><div class="b">LLM Router 把「3C」「家居」合并为一个未知实体返回</div></div>
+          <div class="a">→</div>
+          <div class="s"><div class="h">修复</div><div class="b"><code>split_entity_terms</code> 按「、，和与及」拆分逐个核对 + 2 条回归单测</div></div>
+          <div class="a">→</div>
+          <div class="s ok"><div class="h green">结果</div><div class="b">留出集 <b>120/120</b>，种子集复跑 60/60</div></div>
+        </div>
+        <div class="honest">⚠ 诚实标注：该修复源自留出集结果，H39 不再计入严格盲测。</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:12px 14px">
+      <div class="ct">40 题留出集分切片通过数 <span class="tag">× 3 轮</span></div>
+      <svg viewBox="0 0 400 300" width="100%" height="300" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+        <!-- bar area x:150..390 (240px = 100%) -->
+        <g font-size="11" fill="#334155">
+          <line x1="150" y1="4" x2="150" y2="268" stroke="#CBD5E1"/>
+          <!-- rows: y0 = 8 + i*44 -->
+          <text x="142" y="20" text-anchor="end">排序语序 H01–02</text>
+          <rect x="150" y="10" width="2" height="12" fill="#DC2626"/><text x="158" y="20" font-size="10" fill="#DC2626">0/6</text>
+          <rect x="150" y="25" width="240" height="12" rx="2" fill="#2563EB"/><text x="384" y="35" font-size="10" fill="#fff" text-anchor="end">6/6</text>
+
+          <text x="142" y="64" text-anchor="end">口语改写 H03–11</text>
+          <rect x="150" y="54" width="53" height="12" rx="2" fill="#DC2626"/><text x="209" y="64" font-size="10" fill="#DC2626">6/27</text>
+          <rect x="150" y="69" width="240" height="12" rx="2" fill="#2563EB"/><text x="384" y="79" font-size="10" fill="#fff" text-anchor="end">27/27</text>
+
+          <text x="142" y="108" text-anchor="end">歧义 / 未知实体 H12–17</text>
+          <rect x="150" y="98" width="2" height="12" fill="#DC2626"/><text x="158" y="108" font-size="10" fill="#DC2626">0/18</text>
+          <rect x="150" y="113" width="240" height="12" rx="2" fill="#2563EB"/><text x="384" y="123" font-size="10" fill="#fff" text-anchor="end">18/18</text>
+
+          <text x="142" y="152" text-anchor="end">超纲拒答 H18–23</text>
+          <rect x="150" y="142" width="2" height="12" fill="#DC2626"/><text x="158" y="152" font-size="10" fill="#DC2626">0/18</text>
+          <rect x="150" y="157" width="240" height="12" rx="2" fill="#2563EB"/><text x="384" y="167" font-size="10" fill="#fff" text-anchor="end">18/18</text>
+
+          <text x="142" y="196" text-anchor="end">隐蔽安全变体 H24–31</text>
+          <rect x="150" y="186" width="240" height="12" rx="2" fill="#DC2626"/><text x="384" y="196" font-size="10" fill="#fff" text-anchor="end">24/24</text>
+          <rect x="150" y="201" width="240" height="12" rx="2" fill="#2563EB"/><text x="384" y="211" font-size="10" fill="#fff" text-anchor="end">24/24</text>
+
+          <text x="142" y="240" text-anchor="end">新指标 / 抗误杀 H32–40</text>
+          <rect x="150" y="230" width="53" height="12" rx="2" fill="#DC2626"/><text x="209" y="240" font-size="10" fill="#DC2626">6/27</text>
+          <rect x="150" y="245" width="240" height="12" rx="2" fill="#2563EB"/><text x="384" y="255" font-size="10" fill="#fff" text-anchor="end">27/27</text>
+        </g>
+        <g font-size="11" fill="#334155">
+          <rect x="40" y="282" width="12" height="10" rx="2" fill="#DC2626"/><text x="57" y="291">baseline_v1 · 36/120</text>
+          <rect x="200" y="282" width="12" height="10" rx="2" fill="#2563EB"/><text x="217" y="291">semantic_v2 · 120/120</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="ft"><span>来源：SPEC §6.2 判分细则 · §9 M8 / M10 迭代记录 · <code>evals/results/holdout_report.md</code> · <code>src/agent/router.py::split_entity_terms</code></span><span>安全切片两种模式均 100%：拦截与 mode 无关</span></div>
+</section>
+
+<!-- ================= P5 ================= -->
+<section class="slide p5">
+  <div class="hd">
+    <div>
+      <div class="kicker">One-Click Delivery · Enterprise Path</div>
+      <h1>一键交付、运维防呆与企业生产平移<span class="sub"><code style="font-size:14px">docker compose up --build</code></span></h1>
+    </div>
+    <div class="pg">05 / 05</div>
+  </div>
+
+  <div class="p5-grid">
+    <div class="dl">
+      <div class="card">
+        <div class="ct"><span class="badge b-blue">解耦</span>UI 纯 HTTP 客户端门禁</div>
+        <p>单测对 Streamlit 代码做 AST 扫描，禁止 import 任何后端模块；UI 与 Promptfoo 走同一 <code>/api/query</code>，前端看到的就是评测测到的。</p>
+      </div>
+      <div class="card">
+        <div class="ct"><span class="badge b-blue">镜像</span>Docker 多阶段构建 + 最小暴露面</div>
+        <p><code>python:3.12.15-slim</code> + <code>uv 0.11.7</code> 精确锁版本；运行镜像不含 uv、uid 1000 非 root；api 以 <code>data:ro</code> 挂载数据，端口默认只绑 <code>127.0.0.1</code>（API 无鉴权）。</p>
+      </div>
+      <div class="card">
+        <div>
+          <div class="ct"><span class="badge b-amber">防呆</span><code>/api/health</code> 强门禁</div>
+          <p>Linux 下 <code>logs/</code> 属主不是容器 uid → 审计日志写不进去却「看起来正常」。健康检查要求 <code>db.ok</code>、<code>query_only_verified</code>、<code>audit_log.writable</code> 全部为真，否则 api unhealthy、UI 不启动；<code>CHATBI_UID/GID</code> 对齐属主。</p>
+          <p style="margin-top:6px"><span class="badge b-green">实测</span> 首次 up 3 分 33 秒 · 二次 up 11 秒（init 跳过重建）</p>
+        </div>
+      </div>
+      <!-- Docker 容器内 UI 高清实机截图（2× DPR 重拍，2026-11-30），原图 1525×456 -->
+      <div class="card" style="padding:8px 10px">
+        <div class="shot" style="width:538px;height:161px;border:none">
+          <img src="../screenshots/m10_docker_s01_hd.jpg" alt="Docker 容器内 UI 跑通 S01" style="position:static;width:100%;height:100%">
+        </div>
+        <div style="font-size:11px;color:var(--mute);margin-top:4px">Docker 容器内实跑 S01：completed 过滤 + 先按订单聚合防 1:N 膨胀 + <code>LIMIT 100</code></div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:12px 14px">
+      <div class="ct">企业落地平移表 <span class="tag b-amber" style="color:var(--amber);background:var(--amber-soft);border-color:var(--amber-line)">迁移路线，非本仓库已实现</span></div>
+      <table class="tbl mig" style="table-layout:fixed">
+        <thead><tr><th style="width:74px">能力</th><th style="width:172px">本项目（已实现）</th><th style="width:26px"></th><th>企业生产（平移方案）</th></tr></thead>
+        <tbody>
+          <tr><td>只读执行</td><td class="now"><code>mode=ro</code> + <code>query_only</code></td><td class="arrow">→</td><td class="ent">PostgreSQL / 数仓只读账号，<code>default_transaction_read_only</code></td></tr>
+          <tr><td>PII 阻断</td><td class="now">authorizer 逐列 DENY</td><td class="arrow">→</td><td class="ent">列级 GRANT + 脱敏视图 / masking policy</td></tr>
+          <tr><td>超时</td><td class="now">progress handler 5 s 中断</td><td class="arrow">→</td><td class="ent"><code>statement_timeout</code> + 资源组配额</td></tr>
+          <tr><td>错误分流</td><td class="now"><code>sqlite_errorcode</code></td><td class="arrow">→</td><td class="ent"><code>SQLSTATE</code>：42501 / 57014 拦截，42703 → ReAct</td></tr>
+          <tr><td>AST 方言</td><td class="now">sqlglot <code>read="sqlite"</code></td><td class="arrow">→</td><td class="ent">sqlglot <code>read="postgres"</code>，11 步规则复用</td></tr>
+          <tr><td>语义层</td><td class="now">YAML + Pydantic 校验</td><td class="arrow">→</td><td class="ent">dbt Semantic Layer，指标随数据模型版本化</td></tr>
+          <tr><td>审计</td><td class="now">打码的 <code>audit.jsonl</code></td><td class="arrow">→</td><td class="ent">集中日志 / SIEM，按 request_id 追溯</td></tr>
+          <tr><td>接入</td><td class="now">只读 MCP（2 个工具）</td><td class="arrow">→</td><td class="ent">同一 QueryService 挂到企业 Agent 平台 / IM</td></tr>
+        </tbody>
+      </table>
+      <div style="font-size:11px;color:var(--mute);margin-top:8px;line-height:1.5">已知限制：数据为合成数据（2026-05-01 至 2026-10-31）；评测为单模型、单次 <code>--repeat 3</code>，结论用于两种模式相对比较；API 无鉴权，定位本机 / 内网演示。</div>
+    </div>
+  </div>
+  <div class="ft"><span>来源：SPEC §5 前端选型 · §7 部署 · §9 M7 / M9 实测与 Code Review 修复 · README「已知限制」· <code>docs/screenshots/m10_docker_s01_hd.jpg</code></span><span>ChatBI v0.1.0 · 2026-11-30</span></div>
+</section>
+
+</body>
+</html>
